@@ -1,0 +1,6 @@
+{
+  "name": "Pool",
+  "description": "An executive-class 3D 8-ball pool simulator set in a dimly lit private noir lounge with rain-streaked windows, luxury dark walnut paneling, and watch-inspired minimalist UI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
