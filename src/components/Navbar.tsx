@@ -1,6 +1,7 @@
 import React from 'react';
 import { Volume2, VolumeX, Settings, Trophy, ShieldAlert } from 'lucide-react';
 import { soundSystem } from '../utils/audio';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavbarProps {
   onOpenCustomizer: () => void;
@@ -55,6 +56,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Zone 3: 1 primary action */}
       <div className="flex items-center gap-4 shrink-0">
+        <PWAInstallButton />
+
         <button
           onClick={onToggleSound}
           aria-label="Toggle Sound"
