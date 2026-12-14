@@ -175,7 +175,7 @@ export const Pool3DCanvas: React.FC<Pool3DCanvasProps> = ({
     scene.background = new THREE.Color(0x090a0f);
     scene.fog = new THREE.FogExp2(0x090a0f, 0.015);
 
-    const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+    const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 1000);
     
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -392,19 +392,15 @@ export const Pool3DCanvas: React.FC<Pool3DCanvasProps> = ({
       const cueZ = cueBall ? (cueBall.y - TABLE_HEIGHT / 2) / 30 : 0;
 
       if (cameraMode === 'tactical') {
-        camera.position.set(0, 18, 0);
+        camera.position.set(0, 16, 0.1);
         camera.lookAt(0, 0, 0);
       } else if (cameraMode === 'tracking' || isBallMovingRef.current) {
-        camera.position.set(0, 10, 12);
+        camera.position.set(0, 13, 11);
         camera.lookAt(0, 0, 0);
       } else {
-        // Aiming view behind cue ball
-        camera.position.set(
-          cueX - Math.cos(aimAngle) * 5,
-          3.5,
-          cueZ - Math.sin(aimAngle) * 5
-        );
-        camera.lookAt(cueX, 0.4, cueZ);
+        // Full table angled overview (50 degree tilt) showing all 6 pockets and all balls
+        camera.position.set(0, 13.5, 11);
+        camera.lookAt(0, 0, 0);
       }
 
       renderer.render(scene, camera);
@@ -455,12 +451,9 @@ export const Pool3DCanvas: React.FC<Pool3DCanvasProps> = ({
   };
 
   return (
-    <div className="relative w-full h-[calc(100vh-73px)] bg-neutral-950 overflow-hidden select-none">
-      {/* 3D WebGL Viewport Container */}
-      <div ref={mountRef} className="absolute inset-0 w-full h-full" />
-
-      {/* Glassmorphic Overlay HUD */}
-      <div className="absolute top-4 left-4 right-4 z-20 flex items-center justify-between p-4 rounded-xl border border-neutral-800/80 bg-neutral-900/70 backdrop-blur-md">
+    <div className="relative w-full h-[calc(100vh-73px)] flex flex-col justify-between items-center p-3 md:p-4 bg-neutral-950 overflow-hidden select-none">
+      {/* Top Header HUD */}
+      <div className="w-full max-w-4xl z-20 flex items-center justify-between p-3 rounded-xl border border-neutral-800/80 bg-neutral-900/80 backdrop-blur-md">
         <div className="flex items-center gap-4">
           <button
             onClick={onReturnToLobby}
@@ -476,9 +469,23 @@ export const Pool3DCanvas: React.FC<Pool3DCanvasProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => {
+              setBalls(createInitialRack());
+              setCurrentTurn(1);
+              setScore(0);
+              setTimeLeft(60);
+              setGameMessage('Rack reset. Player 1 to strike.');
+            }}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-800 bg-neutral-950 text-neutral-300 hover:text-amber-400 text-xs transition-colors"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset Rack</span>
+          </button>
+
           {/* Camera View Switcher */}
-          <div className="flex items-center gap-1 bg-neutral-950 p-1 rounded-lg border border-neutral-800">
+          <div className="hidden sm:flex items-center gap-1 bg-neutral-950 p-1 rounded-lg border border-neutral-800">
             {[
               { id: 'aim', label: 'Aiming' },
               { id: 'tracking', label: 'Cinematic' },
@@ -503,8 +510,11 @@ export const Pool3DCanvas: React.FC<Pool3DCanvasProps> = ({
         </div>
       </div>
 
+      {/* 3D WebGL Viewport Container (Centered, 2:1 aspect ratio, sits between header & controls) */}
+      <div ref={mountRef} className="w-full max-w-[850px] aspect-[2/1] my-auto rounded-2xl border border-neutral-800 shadow-2xl overflow-hidden" />
+
       {/* Bottom Control Dock */}
-      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 w-full max-w-2xl p-4 rounded-2xl border border-neutral-800/80 bg-neutral-900/80 backdrop-blur-md shadow-2xl flex items-center justify-between gap-6">
+      <div className="w-full max-w-2xl z-20 p-3 rounded-2xl border border-neutral-800/80 bg-neutral-900/80 backdrop-blur-md shadow-2xl flex items-center justify-between gap-4">
         {/* Power Slider */}
         <div className="flex-1 space-y-1">
           <div className="flex justify-between text-xs text-neutral-400 font-mono">

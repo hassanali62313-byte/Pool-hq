@@ -4,7 +4,7 @@ export type GameState = 'LOBBY' | 'PLAYING' | 'ROUND_OVER';
 
 export type AtmospherePreset = 'HEAVY_RAIN' | 'AMBER_LOUNGE' | 'OBSIDIAN_NIGHT' | 'SMOKY_CLUB';
 
-export type FeltColor = 'obsidian' | 'slate' | 'midnight' | 'emerald';
+export type FeltColor = 'obsidian' | 'slate' | 'midnight' | 'emerald' | 'crimson';
 export type MetalTrim = 'brass' | 'chrome' | 'rosegold' | 'bronze';
 export type CueStyle = 'mahogany' | 'ebony' | 'carbon';
 
@@ -28,6 +28,12 @@ export interface Ball {
   pocketed: boolean;
   spinX: number; // Side spin
   spinY: number; // Top/back spin
+  rotX?: number; // 3D sphere rolling rotation
+  rotY?: number;
+  dropping?: boolean; // Smooth pocket falling animation
+  dropProgress?: number;
+  dropTargetX?: number;
+  dropTargetY?: number;
 }
 
 export interface Pocket {

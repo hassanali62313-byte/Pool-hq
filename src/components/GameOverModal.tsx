@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trophy, RotateCcw, Home } from 'lucide-react';
+import { Trophy, RotateCcw, Home, Sparkles } from 'lucide-react';
 
 interface GameOverModalProps {
   title: string;
@@ -15,31 +15,31 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   onLobby,
 }) => {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md select-none">
-      <div className="relative w-full max-w-md p-8 rounded-2xl border border-neutral-800 bg-neutral-950 text-neutral-100 shadow-2xl text-center space-y-6 animate-in fade-in zoom-in-95 duration-200">
-        <div className="w-16 h-16 mx-auto rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md select-none">
+      <div className="relative w-full max-w-md p-8 rounded-3xl border border-emerald-500/30 bg-white shadow-2xl text-center space-y-6 animate-in fade-in zoom-in-95 duration-200">
+        <div className="w-16 h-16 mx-auto rounded-full bg-emerald-600/10 border border-emerald-600/30 flex items-center justify-center text-emerald-700">
           <Trophy className="w-8 h-8" />
         </div>
 
         <div className="space-y-2">
-          <h2 className="text-2xl font-serif font-bold text-neutral-100">{title}</h2>
-          <p className="text-sm text-neutral-400 leading-relaxed">{message}</p>
+          <h2 className="text-2xl font-serif font-bold text-red-600">{title}</h2>
+          <p className="text-xs text-neutral-600 leading-relaxed">{message}</p>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3 pt-4">
           <button
             onClick={onRestart}
-            className="flex-1 flex items-center justify-center gap-2 px-4 py-3 text-xs font-medium tracking-wider uppercase text-neutral-900 bg-amber-400 rounded-xl hover:bg-amber-300 transition-colors shadow-lg shadow-amber-400/10"
+            className="flex-1 flex items-center justify-center gap-2 px-4 py-3 text-xs font-semibold tracking-wider uppercase text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 transition-colors shadow-lg shadow-emerald-900/10"
           >
             <RotateCcw className="w-4 h-4" />
-            <span>Play Again</span>
+            <span>Quick Rematch</span>
           </button>
           <button
             onClick={onLobby}
-            className="flex-1 flex items-center justify-center gap-2 px-4 py-3 text-xs font-medium tracking-wider uppercase text-neutral-300 bg-neutral-900 border border-neutral-800 rounded-xl hover:bg-neutral-800 hover:text-neutral-100 transition-colors"
+            className="flex-1 flex items-center justify-center gap-2 px-4 py-3 text-xs font-semibold tracking-wider uppercase text-neutral-700 bg-neutral-100 border border-emerald-200 rounded-xl hover:bg-neutral-200 transition-colors"
           >
             <Home className="w-4 h-4" />
-            <span>Lounge Lobby</span>
+            <span>Rooms Hub</span>
           </button>
         </div>
       </div>
