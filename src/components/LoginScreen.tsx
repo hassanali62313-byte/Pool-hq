@@ -5,14 +5,12 @@ import { isSupabaseConfigured, signInWithSupabaseMagicLink } from '../utils/supa
 
 interface LoginScreenProps {
   currentEmail: string | null;
-  onLogin: (email: string) => { ok: boolean; error?: string };
   onContinueAsGuest: () => void;
   onClose?: () => void;
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   currentEmail,
-  onLogin,
   onContinueAsGuest,
   onClose,
 }) => {
@@ -31,22 +29,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     setError(null);
     setNotice(null);
 
-    if (isSupabaseConfigured) {
-      setSending(true);
-      const otpRes = await signInWithSupabaseMagicLink(cleaned);
-      setSending(false);
-      if (!otpRes.ok) {
-        setError(otpRes.error || 'Could not send sign-in link.');
-        return;
-      }
-      setNotice('Check your email for your secure sign-in link to sync your profile.');
+    if (!isSupabaseConfigured) {
+      setError(
+        'Supabase keys are not set in this build yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your environment secrets to sign in.'
+      );
       return;
     }
 
-    const res = onLogin(cleaned);
-    if (!res.ok) {
-      setError(res.error || 'Unable to sign in with this email.');
+    setSending(true);
+    const otpRes = await signInWithSupabaseMagicLink(cleaned);
+    setSending(false);
+    if (!otpRes.ok) {
+      setError(otpRes.error || 'Could not send sign-in link.');
+      return;
     }
+    setNotice('Check your email for your secure sign-in link to sync your profile.');
   };
 
   return (

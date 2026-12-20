@@ -1,12 +1,20 @@
-import React, { useState } from 'react';
-import { AdminConfig, PlayerProfile } from '../types';
+import React, { useEffect, useState } from 'react';
+import { AdminConfig, CheckoutPlaceholderRequest, CreditTransferLog, PlayerProfile } from '../types';
 import {
   CUE_CATALOG,
   LUDO_BOARD_CATALOG,
   SUPER_ADMIN_EMAIL,
   TABLE_CATALOG,
-  transferCreditsToUser,
 } from '../utils/progression';
+import {
+  adminGrantCreditsInSupabase,
+  approveCheckoutInSupabase,
+  fetchAdminPlayersFromSupabase,
+  fetchAdminTransfersFromSupabase,
+  fetchPendingCheckoutsFromSupabase,
+  isSupabaseConfigured,
+  SupabaseAdminPlayerRow,
+} from '../utils/supabase';
 import { soundSystem } from '../utils/audio';
 import {
   ShieldCheck,
@@ -19,6 +27,7 @@ import {
   Send,
   Infinity as InfinityIcon,
   CheckCircle2,
+  RefreshCw,
 } from 'lucide-react';
 
 interface SuperAdminDashboardProps {
@@ -51,42 +60,39 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
   onClose,
 }) => {
   const isSuperEmail = (userEmail || '').toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
-  const [unlocked, setUnlocked] = useState<boolean>(isSuperEmail);
-  const [passcodeInput, setPasscodeInput] = useState<string>('');
-  const [authError, setAuthError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'rooms' | 'rewards' | 'transfers'>('rooms');
   const [coinAdjust, setCoinAdjust] = useState<string>(profile.coins.toString());
   const [transferEmail, setTransferEmail] = useState<string>('');
   const [transferAmount, setTransferAmount] = useState<string>('50');
   const [transferNote, setTransferNote] = useState<string>('Tournament Bonus Grant');
   const [saveToast, setSaveToast] = useState<string | null>(null);
+  const [busy, setBusy] = useState<boolean>(false);
 
-  const [usersCatalog, setUsersCatalog] = useState<any[]>(() => {
-    try {
-      const raw = localStorage.getItem('pool_users_catalog');
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [players, setPlayers] = useState<SupabaseAdminPlayerRow[]>([]);
+  const [transferLogs, setTransferLogs] = useState<CreditTransferLog[]>(adminConfig.transferLogs || []);
+  const [pendingCheckouts, setPendingCheckouts] = useState<CheckoutPlaceholderRequest[]>(
+    adminConfig.pendingCheckouts || []
+  );
 
-  const refreshUsersCatalog = () => {
-    try {
-      const raw = localStorage.getItem('pool_users_catalog');
-      if (raw) setUsersCatalog(JSON.parse(raw));
-    } catch {}
+  const refreshAdminData = async () => {
+    if (!isSupabaseConfigured || !isSuperEmail) return;
+    setBusy(true);
+    const [p, t, c] = await Promise.all([
+      fetchAdminPlayersFromSupabase(),
+      fetchAdminTransfersFromSupabase(),
+      fetchPendingCheckoutsFromSupabase(),
+    ]);
+    setPlayers(p);
+    setTransferLogs(t);
+    setPendingCheckouts(c);
+    setBusy(false);
   };
 
-  const handleUnlockWithPasscode = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (passcodeInput.trim().toUpperCase() === 'ADMIN2026' || passcodeInput.trim().toLowerCase() === SUPER_ADMIN_EMAIL) {
-      soundSystem.playUITap();
-      setUnlocked(true);
-      setAuthError(null);
-    } else {
-      setAuthError('Invalid credentials. Use Admin passcode ADMIN2026 or sign in with the Super Admin email.');
+  useEffect(() => {
+    if (isSuperEmail && isSupabaseConfigured) {
+      void refreshAdminData();
     }
-  };
+  }, [isSuperEmail]);
 
   const toggleRoom = (roomId: string) => {
     soundSystem.playUITap();
@@ -97,65 +103,64 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
     onUpdateAdminConfig({ ...adminConfig, enabledRoomIds: nextIds });
   };
 
-  const handleDirectTransfer = (e: React.FormEvent) => {
+  const handleDirectTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
     const amt = parseInt(transferAmount, 10) || 0;
-    const res = transferCreditsToUser({
+    if (!isSupabaseConfigured) {
+      setSaveToast('Connect Supabase keys to send credits.');
+      return;
+    }
+    setBusy(true);
+    const res = await adminGrantCreditsInSupabase({
       toEmail: transferEmail,
       amount: amt,
-      byEmail: userEmail || SUPER_ADMIN_EMAIL,
       note: transferNote,
     });
+    setBusy(false);
     if (!res.ok || !res.log) {
       setSaveToast(res.error || 'Transfer failed.');
       return;
     }
 
-    // If transferring to currently signed-in account, reflect immediately in active state
     if (profile.email && profile.email.toLowerCase() === res.log.toEmail.toLowerCase()) {
       onUpdateCoins(profile.coins + amt);
     }
 
-    onUpdateAdminConfig({
-      ...adminConfig,
-      transferLogs: [res.log, ...(adminConfig.transferLogs || [])].slice(0, 40),
-    });
-    refreshUsersCatalog();
+    setTransferLogs((prev) => [res.log!, ...prev].slice(0, 40));
+    await refreshAdminData();
     soundSystem.playCoinJingle();
     setSaveToast(`Transferred +${amt} Credits to ${res.log.toEmail}.`);
     setTransferEmail('');
   };
 
-  const handleApproveCheckout = (checkoutId: string) => {
-    const req = (adminConfig.pendingCheckouts || []).find((c) => c.id === checkoutId);
+  const handleApproveCheckout = async (checkoutId: string) => {
+    const req = pendingCheckouts.find((c) => c.id === checkoutId);
     if (!req || req.status === 'approved') return;
 
-    const res = transferCreditsToUser({
-      toEmail: req.email,
-      amount: req.credits,
-      byEmail: userEmail || SUPER_ADMIN_EMAIL,
-      note: `Checkout Approved (${req.method.toUpperCase()} Ref: ${req.referenceId})`,
-    });
+    setBusy(true);
+    const res = await approveCheckoutInSupabase(req);
+    setBusy(false);
+    if (!res.ok) {
+      setSaveToast(res.error || 'Failed to approve checkout request.');
+      return;
+    }
 
     if (profile.email && profile.email.toLowerCase() === req.email.toLowerCase()) {
       onUpdateCoins(profile.coins + req.credits);
     }
 
-    const updatedCheckouts = (adminConfig.pendingCheckouts || []).map((c) =>
-      c.id === checkoutId ? { ...c, status: 'approved' as const } : c
+    setPendingCheckouts((prev) =>
+      prev.map((c) => (c.id === checkoutId ? { ...c, status: 'approved' as const } : c))
     );
-
-    onUpdateAdminConfig({
-      ...adminConfig,
-      pendingCheckouts: updatedCheckouts,
-      transferLogs: res.log ? [res.log, ...(adminConfig.transferLogs || [])].slice(0, 40) : adminConfig.transferLogs,
-    });
-    refreshUsersCatalog();
+    if (res.log) {
+      setTransferLogs((prev) => [res.log!, ...prev].slice(0, 40));
+    }
+    await refreshAdminData();
     soundSystem.playCoinJingle();
     setSaveToast(`Approved +${req.credits} Credits for ${req.email}.`);
   };
 
-  if (!unlocked) {
+  if (!isSuperEmail) {
     return (
       <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm select-none">
         <div className="relative w-full max-w-md p-6 sm:p-8 rounded-3xl border border-red-200 dark:border-[#3A2D28] bg-[#FDF8F2] dark:bg-[#191412] shadow-2xl space-y-5 text-[#1F1A17] dark:text-[#F5EFE6]">
@@ -174,28 +179,13 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
             </div>
             <h3 className="text-xl font-serif font-bold text-[#9E1B24] dark:text-[#F0525B]">Super Admin Access</h3>
             <p className="text-xs text-neutral-600 dark:text-[#C4B5A7]">
-              Enter admin credentials (or passcode <code className="font-mono text-[#9E1B24] dark:text-[#F3D078] font-bold">ADMIN2026</code>) to manage rooms, credits, transfers, and events.
+              Sign in via Supabase Auth with <code className="font-mono text-[#9E1B24] dark:text-[#F3D078] font-bold">{SUPER_ADMIN_EMAIL}</code> to unlock the Super-Admin Control Panel.
             </p>
           </div>
 
-          {authError && (
-            <div className="p-3 rounded-xl bg-red-100 dark:bg-red-950/60 border border-red-300 dark:border-red-800 text-red-900 dark:text-red-200 text-xs font-semibold">
-              {authError}
-            </div>
-          )}
-
-          <form onSubmit={handleUnlockWithPasscode} className="space-y-3">
-            <input
-              type="password"
-              value={passcodeInput}
-              onChange={(e) => setPasscodeInput(e.target.value)}
-              placeholder="Enter Admin passcode or email"
-              className="w-full px-4 py-3 rounded-xl border border-red-200 dark:border-[#4A3A34] bg-white dark:bg-[#0F0C0B] text-[#1F1A17] dark:text-[#F5EFE6] text-sm focus:outline-none focus:border-[#9E1B24]"
-            />
-            <button type="submit" className="w-full py-3 btn-emboss-crimson text-xs font-bold uppercase tracking-wider rounded-xl">
-              Unlock Admin Panel
-            </button>
-          </form>
+          <button type="button" onClick={onClose} className="w-full py-3 btn-emboss-crimson text-xs font-bold uppercase tracking-wider rounded-xl">
+            Close
+          </button>
         </div>
       </div>
     );
@@ -527,13 +517,13 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
               </div>
 
               {/* Pending Checkout Placeholders */}
-              {(adminConfig.pendingCheckouts || []).length > 0 && (
+              {pendingCheckouts.length > 0 && (
                 <div className="p-4 rounded-2xl bg-white dark:bg-[#0F0C0B] border border-red-200 dark:border-[#3A2D28] space-y-2">
                   <h4 className="text-xs font-mono uppercase text-neutral-500 dark:text-[#B8A89A] font-bold">
-                    Submitted Checkout References ({adminConfig.pendingCheckouts.length})
+                    Submitted Checkout References ({pendingCheckouts.length})
                   </h4>
                   <div className="space-y-2">
-                    {adminConfig.pendingCheckouts.map((chk) => (
+                    {pendingCheckouts.map((chk) => (
                       <div key={chk.id} className="p-3 rounded-xl bg-[#FDF8F2] dark:bg-[#191412] border border-red-100 dark:border-[#3A2D28] flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div>
                           <div className="font-bold">
@@ -550,8 +540,9 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
                         ) : (
                           <button
                             type="button"
-                            onClick={() => handleApproveCheckout(chk.id)}
-                            className="btn-emboss-gold btn-emboss-sm px-3 py-1 rounded-lg text-[11px] font-bold"
+                            disabled={busy}
+                            onClick={() => void handleApproveCheckout(chk.id)}
+                            className="btn-emboss-gold btn-emboss-sm px-3 py-1 rounded-lg text-[11px] font-bold disabled:opacity-60"
                           >
                             Approve &amp; Grant
                           </button>
@@ -641,13 +632,13 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
               </div>
 
               {/* Transfer Audit Logs */}
-              {(adminConfig.transferLogs || []).length > 0 && (
+              {transferLogs.length > 0 && (
                 <div className="p-4 rounded-2xl bg-white dark:bg-[#0F0C0B] border border-red-200 dark:border-[#3A2D28] space-y-2">
                   <h4 className="text-xs font-mono uppercase text-neutral-500 dark:text-[#B8A89A] font-bold">
                     Transfer Audit Log
                   </h4>
                   <div className="divide-y divide-red-100 dark:divide-[#2C221E] text-xs">
-                    {adminConfig.transferLogs.slice(0, 10).map((log) => (
+                    {transferLogs.slice(0, 10).map((log) => (
                       <div key={log.id} className="py-2 flex items-center justify-between gap-2">
                         <div>
                           <div className="font-bold">
@@ -664,38 +655,52 @@ export const SuperAdminDashboard: React.FC<SuperAdminDashboardProps> = ({
                 </div>
               )}
 
-              {/* Saved Accounts Table */}
+              {/* Registered Supabase Accounts Table */}
               <div className="p-4 rounded-2xl bg-white dark:bg-[#0F0C0B] border border-red-200 dark:border-[#3A2D28] space-y-2">
-                <h4 className="text-xs font-mono uppercase text-neutral-500 dark:text-[#B8A89A] font-bold">
-                  Saved Player Profiles ({usersCatalog.length})
-                </h4>
-                {usersCatalog.length === 0 ? (
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-mono uppercase text-neutral-500 dark:text-[#B8A89A] font-bold">
+                    Registered Player Profiles ({players.length})
+                  </h4>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void refreshAdminData()}
+                    className="btn-emboss-surface btn-emboss-sm px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${busy ? 'animate-spin' : ''}`} />
+                    Refresh
+                  </button>
+                </div>
+                {players.length === 0 ? (
                   <p className="text-xs text-neutral-500 dark:text-[#B8A89A]">
-                    No email-linked profiles saved yet. Click any row once signed in to prefill transfer.
+                    No registered Supabase profiles loaded yet. Players appear automatically after signing in with Supabase Auth.
                   </p>
                 ) : (
                   <div className="divide-y divide-red-100 dark:divide-[#2C221E] text-xs">
-                    {usersCatalog.map((u: any) => (
-                      <div key={u.id} className="py-2 flex items-center justify-between gap-2">
+                    {players.map((u) => (
+                      <div key={u.user_id} className="py-2 flex items-center justify-between gap-2">
                         <div>
                           <div className="font-bold">
-                            {u.name} <span className="font-normal text-neutral-500">({u.email})</span>
+                            {u.display_name}{' '}
+                            {u.email && <span className="font-normal text-neutral-500">({u.email})</span>}
                           </div>
                           <div className="text-[11px] font-mono text-neutral-500">
-                            {u.tier} · {u.wins || 0} Wins
+                            Lv.{u.level} · {u.wins || 0} Wins
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="font-mono font-bold text-[#9E1B24] dark:text-[#F3D078]">
-                            {(u.balance || 0).toLocaleString()} Cr
+                            {(u.coins || 0).toLocaleString()} Cr
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => setTransferEmail(u.email)}
-                            className="btn-emboss-surface btn-emboss-sm px-2.5 py-1 rounded-lg text-[10px] font-bold"
-                          >
-                            Select
-                          </button>
+                          {u.email && (
+                            <button
+                              type="button"
+                              onClick={() => setTransferEmail(u.email!)}
+                              className="btn-emboss-surface btn-emboss-sm px-2.5 py-1 rounded-lg text-[10px] font-bold"
+                            >
+                              Select
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))}

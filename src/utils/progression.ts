@@ -2,7 +2,6 @@ import {
   AdminConfig,
   BallSetStyle,
   CheckoutPlaceholderRequest,
-  CreditTransferLog,
   CueStyle,
   DailyChallenge,
   DiceSkin,
@@ -17,7 +16,6 @@ import {
 
 export const SUPER_ADMIN_EMAIL = 'hassan.ali62313@gmail.com';
 const WELCOME_BONUS_CREDITS = 20;
-const WELCOME_BONUS_SET_KEY = 'pool_welcome_bonus_emails_v1';
 
 const DEFAULT_CHALLENGES: DailyChallenge[] = [
   {
@@ -125,26 +123,6 @@ export function getRankTitle(level: number): string {
   return 'Amateur';
 }
 
-function getProfileKey(email: string | null): string {
-  return `pool_profile_v2_${email ? email.trim().toLowerCase() : 'guest'}`;
-}
-
-function getGrantedWelcomeEmails(): Set<string> {
-  try {
-    const raw = localStorage.getItem(WELCOME_BONUS_SET_KEY);
-    if (raw) return new Set(JSON.parse(raw));
-  } catch {}
-  return new Set();
-}
-
-function markWelcomeEmailGranted(email: string) {
-  try {
-    const set = getGrantedWelcomeEmails();
-    set.add(email.trim().toLowerCase());
-    localStorage.setItem(WELCOME_BONUS_SET_KEY, JSON.stringify(Array.from(set)));
-  } catch {}
-}
-
 export const ALL_LOCKER_TABLES: FeltColor[] = [
   'emerald',
   'midnight',
@@ -171,17 +149,10 @@ export const ALL_LOCKER_CUES: CueStyle[] = [
 ];
 
 export function createDefaultProfile(email: string | null): PlayerProfile {
-  const emailLower = email ? email.trim().toLowerCase() : null;
-  const alreadyGranted = emailLower ? getGrantedWelcomeEmails().has(emailLower) : false;
-  const initialCredits = emailLower ? (alreadyGranted ? 0 : WELCOME_BONUS_CREDITS) : WELCOME_BONUS_CREDITS;
-  if (emailLower && !alreadyGranted) {
-    markWelcomeEmailGranted(emailLower);
-  }
-
   return {
     email,
     displayName: email ? email.split('@')[0] : 'Guest Player',
-    coins: initialCredits,
+    coins: WELCOME_BONUS_CREDITS,
     xp: 0,
     level: 1,
     wins: 0,
@@ -197,7 +168,7 @@ export function createDefaultProfile(email: string | null): PlayerProfile {
     poolWins: 0,
     snookerWins: 0,
     ludoWins: 0,
-    welcomeBonusGranted: Boolean(emailLower),
+    welcomeBonusGranted: Boolean(email),
     equippedFelt: 'emerald',
     equippedCue: 'carbon',
     equippedBallSet: 'classic',
@@ -209,226 +180,36 @@ export function createDefaultProfile(email: string | null): PlayerProfile {
     unlockedBallSets: ['classic', 'vibrant', 'ivory'],
     unlockedLudoBoards: ['modern_pastel', 'royal_walnut', 'midnight_velvet'],
     unlockedDiceSkins: ['royal_obsidian_gold', 'tri_color_lacquer', 'pastel_classic'],
-    challenges: DEFAULT_CHALLENGES.map(c => ({ ...c })),
+    challenges: DEFAULT_CHALLENGES.map((c) => ({ ...c })),
     matchHistory: [],
   };
 }
 
 export function loadProfile(email: string | null): PlayerProfile {
-  const key = getProfileKey(email);
-  try {
-    const raw = localStorage.getItem(key);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<PlayerProfile>;
-      const base = createDefaultProfile(email);
-      const mergedTables = Array.from(new Set([...ALL_LOCKER_TABLES, ...(parsed.unlockedTables || [])]));
-      const mergedCues = Array.from(new Set([...ALL_LOCKER_CUES, ...(parsed.unlockedCues || [])]));
-      const mergedBoards: LudoBoardTheme[] = Array.from(
-        new Set(['modern_pastel', 'royal_walnut', 'midnight_velvet', ...(parsed.unlockedLudoBoards || [])] as LudoBoardTheme[])
-      );
-      const mergedDice: DiceSkin[] = Array.from(
-        new Set(['royal_obsidian_gold', 'tri_color_lacquer', 'pastel_classic', ...(parsed.unlockedDiceSkins || [])] as DiceSkin[])
-      );
-
-      let merged: PlayerProfile = {
-        ...base,
-        ...parsed,
-        email,
-        displayName: parsed.displayName || base.displayName,
-        unlockedTables: mergedTables,
-        unlockedCues: mergedCues,
-        unlockedBallSets: Array.isArray(parsed.unlockedBallSets) ? parsed.unlockedBallSets : base.unlockedBallSets,
-        unlockedLudoBoards: mergedBoards,
-        unlockedDiceSkins: mergedDice,
-        equippedFelt: parsed.equippedFelt || base.equippedFelt,
-        equippedCue: parsed.equippedCue || base.equippedCue,
-        equippedBallSet: parsed.equippedBallSet || base.equippedBallSet,
-        equippedLudoBoard: parsed.equippedLudoBoard || 'modern_pastel',
-        equippedDiceSkin: parsed.equippedDiceSkin || 'royal_obsidian_gold',
-        equippedLudoPiece: parsed.equippedLudoPiece || 'knight',
-        challenges: Array.isArray(parsed.challenges) && parsed.challenges.length > 0 ? parsed.challenges : base.challenges,
-        matchHistory: Array.isArray(parsed.matchHistory) ? parsed.matchHistory : [],
-      };
-
-      // Idempotent +20 welcome credits for existing saved email account if not yet granted
-      if (email) {
-        const emailLower = email.trim().toLowerCase();
-        const grantedSet = getGrantedWelcomeEmails();
-        if (!merged.welcomeBonusGranted && !grantedSet.has(emailLower)) {
-          merged = {
-            ...merged,
-            coins: merged.coins + WELCOME_BONUS_CREDITS,
-            welcomeBonusGranted: true,
-          };
-          markWelcomeEmailGranted(emailLower);
-          localStorage.setItem(key, JSON.stringify(merged));
-        }
-      }
-
-      merged.level = computeLevelFromTotalXp(merged.xp).level;
-      return merged;
-    }
-  } catch {}
-  const created = createDefaultProfile(email);
-  try {
-    localStorage.setItem(key, JSON.stringify(created));
-    syncProfileToUsersCatalog(created);
-  } catch {}
-  return created;
+  return createDefaultProfile(email);
 }
 
 export function saveProfile(profile: PlayerProfile): PlayerProfile {
-  const key = getProfileKey(profile.email);
-  const updated: PlayerProfile = {
+  return {
     ...profile,
     level: computeLevelFromTotalXp(profile.xp).level,
   };
-  try {
-    localStorage.setItem(key, JSON.stringify(updated));
-    syncProfileToUsersCatalog(updated);
-  } catch {}
-  return updated;
 }
 
 export function mergeGuestIntoEmailProfile(email: string): { profile: PlayerProfile; welcomeAwarded: boolean } {
-  const emailLower = email.trim().toLowerCase();
-  const existingEmailKey = getProfileKey(email);
-  const existingRaw = (() => {
-    try {
-      return localStorage.getItem(existingEmailKey);
-    } catch {
-      return null;
-    }
-  })();
-
-  const grantedSet = getGrantedWelcomeEmails();
-  const hadBonusBefore = grantedSet.has(emailLower);
-
-  if (existingRaw) {
-    const loaded = loadProfile(email);
-    if (!loaded.welcomeBonusGranted && !hadBonusBefore) {
-      markWelcomeEmailGranted(emailLower);
-      const updated = saveProfile({
-        ...loaded,
-        coins: loaded.coins + WELCOME_BONUS_CREDITS,
-        welcomeBonusGranted: true,
-      });
-      return { profile: updated, welcomeAwarded: true };
-    }
-    return { profile: loaded, welcomeAwarded: false };
-  }
-
-  // First-time sign-in with this email: carry forward guest wallet & progression + idempotent 20 FREE Welcome Credits
-  const guest = loadProfile(null);
-  const bonus = hadBonusBefore ? 0 : WELCOME_BONUS_CREDITS;
-  markWelcomeEmailGranted(emailLower);
-
-  const migrated: PlayerProfile = {
-    ...guest,
-    email,
-    displayName: email.split('@')[0] || guest.displayName,
-    coins: guest.coins + bonus,
-    welcomeBonusGranted: true,
+  const created = createDefaultProfile(email);
+  return {
+    profile: created,
+    welcomeAwarded: true,
   };
-  return { profile: saveProfile(migrated), welcomeAwarded: bonus > 0 };
-}
-
-export function syncProfileToUsersCatalog(profile: PlayerProfile) {
-  if (!profile.email) return;
-  try {
-    const raw = localStorage.getItem('pool_users_catalog');
-    const list: any[] = raw ? JSON.parse(raw) : [];
-    const emailLower = profile.email.toLowerCase();
-    const idx = list.findIndex((u: any) => (u.email || '').toLowerCase() === emailLower);
-    const entry = {
-      id: idx >= 0 ? list[idx].id : `user_${Date.now()}`,
-      name: profile.displayName,
-      email: profile.email,
-      role: emailLower === SUPER_ADMIN_EMAIL.toLowerCase() ? 'Super Admin' : 'Player',
-      vip: idx >= 0 ? Boolean(list[idx].vip) : false,
-      tier: `Lv.${profile.level} ${getRankTitle(profile.level)}`,
-      balance: profile.coins,
-      wins: profile.wins,
-      poolWins: profile.poolWins || 0,
-      snookerWins: profile.snookerWins || 0,
-      ludoWins: profile.ludoWins || 0,
-      matchesPlayed: profile.matchesPlayed,
-      winStreak: profile.winStreak,
-      blocked: idx >= 0 ? Boolean(list[idx].blocked) : false,
-    };
-    if (idx >= 0) {
-      list[idx] = { ...list[idx], ...entry };
-    } else {
-      list.unshift(entry);
-    }
-    localStorage.setItem('pool_users_catalog', JSON.stringify(list));
-  } catch {}
-}
-
-export function transferCreditsToUser(params: {
-  toEmail: string;
-  amount: number;
-  byEmail: string;
-  note?: string;
-}): { ok: boolean; log?: CreditTransferLog; error?: string } {
-  const cleanedEmail = params.toEmail.trim().toLowerCase();
-  const amount = Math.floor(params.amount);
-  if (!cleanedEmail || !cleanedEmail.includes('@')) {
-    return { ok: false, error: 'Enter a valid recipient email address.' };
-  }
-  if (!amount || amount <= 0) {
-    return { ok: false, error: 'Transfer amount must be greater than 0 credits.' };
-  }
-
-  // Update recipient profile in localStorage if present, or initialize cleanly
-  const targetKey = getProfileKey(cleanedEmail);
-  try {
-    const raw = localStorage.getItem(targetKey);
-    const targetProfile: PlayerProfile = raw ? JSON.parse(raw) : createDefaultProfile(cleanedEmail);
-    targetProfile.coins = Math.max(0, (targetProfile.coins || 0) + amount);
-    localStorage.setItem(targetKey, JSON.stringify(targetProfile));
-    syncProfileToUsersCatalog(targetProfile);
-  } catch {}
-
-  const log: CreditTransferLog = {
-    id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    toEmail: cleanedEmail,
-    amount,
-    byEmail: params.byEmail,
-    note: params.note?.trim() || 'Super-Admin Direct Credit Grant',
-    timestamp: new Date().toISOString(),
-  };
-
-  return { ok: true, log };
 }
 
 export function loadAdminConfig(): AdminConfig {
-  try {
-    const raw = localStorage.getItem('pool_admin_config_v2');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        ...DEFAULT_ADMIN_CONFIG,
-        ...parsed,
-        enabledRoomIds: Array.isArray(parsed.enabledRoomIds)
-          ? Array.from(new Set([...DEFAULT_ADMIN_CONFIG.enabledRoomIds, ...parsed.enabledRoomIds]))
-          : DEFAULT_ADMIN_CONFIG.enabledRoomIds,
-        paymentMethods: {
-          ...DEFAULT_ADMIN_CONFIG.paymentMethods,
-          ...(parsed.paymentMethods || {}),
-        },
-        transferLogs: Array.isArray(parsed.transferLogs) ? parsed.transferLogs : [],
-        pendingCheckouts: Array.isArray(parsed.pendingCheckouts) ? parsed.pendingCheckouts : [],
-      };
-    }
-  } catch {}
   return { ...DEFAULT_ADMIN_CONFIG };
 }
 
-export function saveAdminConfig(cfg: AdminConfig) {
-  try {
-    localStorage.setItem('pool_admin_config_v2', JSON.stringify(cfg));
-  } catch {}
+export function saveAdminConfig(_cfg: AdminConfig) {
+  // Admin config is persisted exclusively to Supabase public.app_config.
 }
 
 export function appendCheckoutPlaceholder(
@@ -441,12 +222,10 @@ export function appendCheckoutPlaceholder(
     status: 'pending_verification',
     timestamp: new Date().toISOString(),
   };
-  const next: AdminConfig = {
+  return {
     ...cfg,
     pendingCheckouts: [entry, ...(cfg.pendingCheckouts || [])].slice(0, 50),
   };
-  saveAdminConfig(next);
-  return next;
 }
 
 export function applyMatchOutcomeToProfile(

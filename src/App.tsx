@@ -38,17 +38,19 @@ import { soundSystem } from './utils/audio';
 import {
   appendCheckoutPlaceholder,
   applyMatchOutcomeToProfile,
-  loadAdminConfig,
+  DEFAULT_ADMIN_CONFIG,
   loadProfile,
   mergeGuestIntoEmailProfile,
-  saveAdminConfig,
   saveProfile,
   SUPER_ADMIN_EMAIL,
 } from './utils/progression';
 import {
+  fetchAdminConfigFromSupabase,
+  fetchMatchHistoryFromSupabase,
   fetchProfileFromSupabase,
   isSupabaseConfigured,
   logMatchToSupabase,
+  saveAdminConfigToSupabase,
   signOutSupabase,
   submitCheckoutToSupabase,
   supabase,
@@ -82,16 +84,10 @@ const DEFAULT_FALLBACK_ROOM: LobbyRoom = {
 };
 
 export default function App() {
-  const [loggedInEmail, setLoggedInEmail] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem('pool_logged_in_email');
-    } catch {
-      return null;
-    }
-  });
+  const [loggedInEmail, setLoggedInEmail] = useState<string | null>(null);
 
-  const [profile, setProfile] = useState<PlayerProfile>(() => loadProfile(loggedInEmail));
-  const [adminConfig, setAdminConfig] = useState<AdminConfig>(() => loadAdminConfig());
+  const [profile, setProfile] = useState<PlayerProfile>(() => loadProfile(null));
+  const [adminConfig, setAdminConfig] = useState<AdminConfig>(DEFAULT_ADMIN_CONFIG);
 
   const [gameState, setGameState] = useState<GameState>('TITLE');
   const [activeTab, setActiveTab] = useState<'rooms' | 'feed'>('rooms');
@@ -112,21 +108,11 @@ export default function App() {
   const [welcomeToast, setWelcomeToast] = useState<string | null>(null);
   const [selectedTrick, setSelectedTrick] = useState<TrickShot | null>(null);
 
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    try {
-      const saved = localStorage.getItem('pool_ui_theme');
-      return saved === 'dark' ? 'dark' : 'light';
-    } catch {
-      return 'light';
-    }
-  });
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
 
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', theme === 'dark');
-    try {
-      localStorage.setItem('pool_ui_theme', theme);
-    } catch {}
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
       meta.setAttribute('content', theme === 'dark' ? '#0D0B0A' : '#9E1B24');
@@ -145,15 +131,26 @@ export default function App() {
     if (!isSupabaseConfigured || !supabase) return;
     let mounted = true;
 
+    void fetchAdminConfigFromSupabase(DEFAULT_ADMIN_CONFIG).then((cfg) => {
+      if (mounted) setAdminConfig(cfg);
+    });
+
     const hydrateFromSession = async (email: string) => {
-      const { profile: localMerged } = mergeGuestIntoEmailProfile(email);
-      const remote = await fetchProfileFromSupabase();
+      const { profile: baseProfile } = mergeGuestIntoEmailProfile(email);
+      const [remote, history] = await Promise.all([
+        fetchProfileFromSupabase(),
+        fetchMatchHistoryFromSupabase(20),
+      ]);
       if (!mounted) return;
-      const merged = remote ? saveProfile({ ...localMerged, ...remote, email }) : localMerged;
+
+      const merged = saveProfile({
+        ...baseProfile,
+        ...(remote || {}),
+        email,
+        matchHistory: history.length > 0 ? history : baseProfile.matchHistory,
+      });
+
       setLoggedInEmail(email);
-      try {
-        localStorage.setItem('pool_logged_in_email', email);
-      } catch {}
       setProfile(merged);
       setTableConfig((prev) => ({
         ...prev,
@@ -165,8 +162,13 @@ export default function App() {
         ludoPiece: merged.equippedLudoPiece || prev.ludoPiece,
       }));
       setSupabaseAuthenticated(true);
+      setIsAuthModalOpen(false);
+
       if (!remote) {
         void syncProfileToSupabase(merged);
+        soundSystem.playCoinJingle();
+        setWelcomeToast('Welcome! +20 FREE Welcome Credits have been saved to your account.');
+        setTimeout(() => setWelcomeToast(null), 5000);
       }
     };
 
@@ -177,12 +179,15 @@ export default function App() {
       }
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       const email = session?.user?.email;
       if (email) {
         void hydrateFromSession(email);
-      } else if (mounted) {
+      } else if (mounted && event === 'SIGNED_OUT') {
         setSupabaseAuthenticated(false);
+        setLoggedInEmail(null);
+        setProfile(loadProfile(null));
+        setIsSuperAdminOpen(false);
       }
     });
 
@@ -225,7 +230,9 @@ export default function App() {
 
   const handleUpdateAdminConfig = (next: AdminConfig) => {
     setAdminConfig(next);
-    saveAdminConfig(next);
+    if (isSupabaseConfigured && supabaseAuthenticated) {
+      void saveAdminConfigToSupabase(next);
+    }
   };
 
   const handleUpdateTableConfig = (partial: Partial<TableConfig>) => {
@@ -246,52 +253,10 @@ export default function App() {
     });
   };
 
-  const handleLogin = (email: string): { ok: boolean; error?: string } => {
-    try {
-      const blocked = JSON.parse(localStorage.getItem('pool_blocked_emails') || '[]');
-      if (blocked.includes(email.toLowerCase())) {
-        return { ok: false, error: 'This account has been disabled by the administrator.' };
-      }
-    } catch {}
-
-    setLoggedInEmail(email);
-    try {
-      localStorage.setItem('pool_logged_in_email', email);
-    } catch {}
-
-    const { profile: nextProfile, welcomeAwarded } = mergeGuestIntoEmailProfile(email);
-    setProfile(nextProfile);
-    setTableConfig((prev) => ({
-      ...prev,
-      felt: nextProfile.equippedFelt || prev.felt,
-      cue: nextProfile.equippedCue || prev.cue,
-      ballSet: nextProfile.equippedBallSet || prev.ballSet,
-      ludoBoard: nextProfile.equippedLudoBoard || prev.ludoBoard,
-      diceSkin: nextProfile.equippedDiceSkin || prev.diceSkin,
-      ludoPiece: nextProfile.equippedLudoPiece || prev.ludoPiece,
-    }));
-    setIsAuthModalOpen(false);
-    soundSystem.playUITap();
-
-    if (welcomeAwarded) {
-      soundSystem.playCoinJingle();
-      setWelcomeToast('Welcome! +20 FREE Welcome Credits have been added to your wallet.');
-      setTimeout(() => setWelcomeToast(null), 5000);
-    }
-
-    if (email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) {
-      setIsSuperAdminOpen(true);
-    }
-    return { ok: true };
-  };
-
   const handleContinueAsGuest = () => {
     void signOutSupabase();
     setSupabaseAuthenticated(false);
     setLoggedInEmail(null);
-    try {
-      localStorage.removeItem('pool_logged_in_email');
-    } catch {}
     const guest = loadProfile(null);
     setProfile(guest);
     setIsAuthModalOpen(false);
@@ -525,7 +490,15 @@ export default function App() {
     const nextCfg = appendCheckoutPlaceholder(adminConfig, req);
     setAdminConfig(nextCfg);
     if (isSupabaseConfigured && supabaseAuthenticated) {
-      void submitCheckoutToSupabase(req);
+      void submitCheckoutToSupabase(req).then((res) => {
+        if (!res.ok) {
+          setWelcomeToast(res.error || 'Could not save credit request to Supabase.');
+          setTimeout(() => setWelcomeToast(null), 5000);
+        }
+      });
+    } else {
+      setWelcomeToast('Sign in with Supabase to submit credit requests for approval.');
+      setTimeout(() => setWelcomeToast(null), 5000);
     }
   };
 
@@ -713,7 +686,6 @@ export default function App() {
       {isAuthModalOpen && (
         <LoginScreen
           currentEmail={loggedInEmail}
-          onLogin={handleLogin}
           onContinueAsGuest={handleContinueAsGuest}
           onClose={() => setIsAuthModalOpen(false)}
         />

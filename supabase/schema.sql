@@ -1,6 +1,6 @@
--- Pool-hq / Skill Arcade Hub — Supabase Schema & Row Level Security
--- Run this script once in your Supabase Dashboard -> SQL Editor.
--- Safe to re-run (uses IF NOT EXISTS / CREATE OR REPLACE).
+-- Pool-hq / Skill Arcade Hub — Complete Supabase Schema & Row Level Security
+-- Supabase is the primary and ONLY storage database.
+-- Run this script in Supabase Dashboard -> SQL Editor (safe to re-run).
 
 create extension if not exists pgcrypto;
 
@@ -34,7 +34,6 @@ create table if not exists public.player_profiles (
   updated_at timestamptz not null default now()
 );
 
--- Keep updated_at current automatically
 create or replace function public.handle_updated_at()
 returns trigger
 language plpgsql
@@ -80,7 +79,36 @@ create table if not exists public.credit_requests (
   created_at timestamptz not null default now()
 );
 
--- 4. Public non-PII Leaderboard view (never exposes player emails)
+-- 4. Global Hub / Admin configuration (single row id = 'global')
+create table if not exists public.app_config (
+  id text primary key,
+  config jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+drop trigger if exists set_app_config_updated_at on public.app_config;
+create trigger set_app_config_updated_at
+  before update on public.app_config
+  for each row execute function public.handle_updated_at();
+
+insert into public.app_config (id, config)
+values ('global', '{}'::jsonb)
+on conflict (id) do nothing;
+
+-- 5. Direct Credit Transfer audit logs
+create table if not exists public.credit_transfers (
+  id uuid primary key default gen_random_uuid(),
+  to_email text not null,
+  amount integer not null check (amount > 0),
+  by_email text not null,
+  note text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_credit_transfers_created
+  on public.credit_transfers (created_at desc);
+
+-- 6. Public non-PII Leaderboard view (never exposes player emails)
 create or replace view public.leaderboard_entries
 with (security_invoker = false) as
 select
@@ -97,12 +125,14 @@ from public.player_profiles;
 
 grant select on public.leaderboard_entries to anon, authenticated;
 
--- 5. Enable Row Level Security (RLS) on every table
+-- 7. Enable Row Level Security (RLS) on every table
 alter table public.player_profiles enable row level security;
 alter table public.match_history enable row level security;
 alter table public.credit_requests enable row level security;
+alter table public.app_config enable row level security;
+alter table public.credit_transfers enable row level security;
 
--- Helper check for Super Admin (replace email if changed)
+-- Helper check for Super Admin (must match authenticated JWT email)
 create or replace function public.is_super_admin()
 returns boolean
 language sql
@@ -155,3 +185,78 @@ create policy "Only admin updates credit requests"
   on public.credit_requests for update
   using (public.is_super_admin())
   with check (public.is_super_admin());
+
+-- app_config policies (public read for room settings/event banner, admin write only)
+drop policy if exists "Anyone reads global config" on public.app_config;
+create policy "Anyone reads global config"
+  on public.app_config for select
+  using (true);
+
+drop policy if exists "Only admin updates global config" on public.app_config;
+create policy "Only admin updates global config"
+  on public.app_config for all
+  using (public.is_super_admin())
+  with check (public.is_super_admin());
+
+-- credit_transfers policies (admin only)
+drop policy if exists "Only admin manages credit transfers" on public.credit_transfers;
+create policy "Only admin manages credit transfers"
+  on public.credit_transfers for all
+  using (public.is_super_admin())
+  with check (public.is_super_admin());
+
+-- 8. Secure server-side RPC for Super-Admin direct credit grants
+create or replace function public.admin_grant_credits(
+  target_email text,
+  grant_amount integer,
+  grant_note text default 'Super-Admin Direct Credit Grant'
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  cleaned_email text := lower(trim(target_email));
+  admin_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  updated_count integer := 0;
+  new_log_id uuid;
+begin
+  if not public.is_super_admin() then
+    raise exception 'Unauthorized: Super-Admin access required';
+  end if;
+
+  if cleaned_email = '' or cleaned_email not like '%@%' then
+    raise exception 'Invalid recipient email address';
+  end if;
+
+  if grant_amount is null or grant_amount <= 0 then
+    raise exception 'Grant amount must be greater than zero';
+  end if;
+
+  update public.player_profiles
+  set coins = greatest(0, coins + grant_amount)
+  where lower(email) = cleaned_email;
+
+  get diagnostics updated_count = row_count;
+
+  if updated_count = 0 then
+    raise exception 'No registered player profile found for %', cleaned_email;
+  end if;
+
+  insert into public.credit_transfers (to_email, amount, by_email, note)
+  values (cleaned_email, grant_amount, admin_email, coalesce(nullif(trim(grant_note), ''), 'Super-Admin Direct Credit Grant'))
+  returning id into new_log_id;
+
+  return jsonb_build_object(
+    'id', new_log_id,
+    'toEmail', cleaned_email,
+    'amount', grant_amount,
+    'byEmail', admin_email,
+    'note', coalesce(nullif(trim(grant_note), ''), 'Super-Admin Direct Credit Grant'),
+    'timestamp', now()
+  );
+end;
+$$;
+
+grant execute on function public.admin_grant_credits(text, integer, text) to authenticated;

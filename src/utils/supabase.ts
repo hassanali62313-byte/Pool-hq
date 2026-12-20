@@ -1,7 +1,10 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import {
+  AdminConfig,
   CheckoutPlaceholderRequest,
+  CreditTransferLog,
   GameCategory,
+  MatchHistoryEntry,
   PlayerProfile,
   RoomTier,
 } from '../types';
@@ -44,10 +47,28 @@ export interface SupabaseLeaderboardRow {
   win_streak: number;
 }
 
+export interface SupabaseAdminPlayerRow {
+  user_id: string;
+  email: string | null;
+  display_name: string;
+  level: number;
+  coins: number;
+  wins: number;
+  pool_wins: number;
+  snooker_wins: number;
+  ludo_wins: number;
+  win_streak: number;
+}
+
 export async function signInWithSupabaseMagicLink(
   email: string
 ): Promise<{ ok: boolean; error?: string }> {
-  if (!supabase) return { ok: false, error: 'Supabase is not configured yet.' };
+  if (!supabase) {
+    return {
+      ok: false,
+      error: 'Supabase keys are missing. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to connect.',
+    };
+  }
   const cleaned = email.trim().toLowerCase();
   if (!cleaned || !cleaned.includes('@') || !cleaned.includes('.')) {
     return { ok: false, error: 'Please enter a valid email address.' };
@@ -87,7 +108,9 @@ export async function fetchProfileFromSupabase(): Promise<Partial<PlayerProfile>
 
     if (error || !data) return null;
 
-    const extra = (data.profile_data && typeof data.profile_data === 'object' ? data.profile_data : {}) as Partial<PlayerProfile>;
+    const extra = (
+      data.profile_data && typeof data.profile_data === 'object' ? data.profile_data : {}
+    ) as Partial<PlayerProfile>;
 
     return {
       ...extra,
@@ -115,6 +138,36 @@ export async function fetchProfileFromSupabase(): Promise<Partial<PlayerProfile>
     };
   } catch {
     return null;
+  }
+}
+
+export async function fetchMatchHistoryFromSupabase(limit = 20): Promise<MatchHistoryEntry[]> {
+  if (!supabase) return [];
+  try {
+    const { data: userData } = await supabase.auth.getUser();
+    const user = userData?.user;
+    if (!user) return [];
+
+    const { data, error } = await supabase
+      .from('match_history')
+      .select('id, category, room_name, tier, result, credits_delta, score_summary, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(Math.min(50, Math.max(1, limit)));
+
+    if (error || !Array.isArray(data)) return [];
+    return data.map((row) => ({
+      id: row.id,
+      category: row.category as GameCategory,
+      roomName: row.room_name,
+      tier: row.tier as RoomTier,
+      result: row.result as 'won' | 'lost' | 'practice',
+      creditsDelta: row.credits_delta ?? 0,
+      scoreSummary: row.score_summary || '',
+      timestamp: row.created_at,
+    }));
+  } catch {
+    return [];
   }
 }
 
@@ -163,9 +216,7 @@ export async function syncProfileToSupabase(profile: PlayerProfile): Promise<voi
     };
 
     await supabase.from('player_profiles').upsert(payload, { onConflict: 'user_id' });
-  } catch {
-    // Keep app playable offline / when schema isn't applied yet
-  }
+  } catch {}
 }
 
 export async function logMatchToSupabase(entry: {
@@ -196,24 +247,33 @@ export async function logMatchToSupabase(entry: {
 
 export async function submitCheckoutToSupabase(
   req: Omit<CheckoutPlaceholderRequest, 'id' | 'status' | 'timestamp'>
-): Promise<void> {
-  if (!supabase) return;
+): Promise<{ ok: boolean; id?: string; error?: string }> {
+  if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
   try {
     const { data: userData } = await supabase.auth.getUser();
     const user = userData?.user;
-    if (!user) return;
+    if (!user) return { ok: false, error: 'Please sign in first to submit a credit request.' };
 
-    await supabase.from('credit_requests').insert({
-      user_id: user.id,
-      email: (user.email || req.email).slice(0, 160),
-      method: req.method,
-      pack_title: req.packTitle.slice(0, 120),
-      credits: Math.max(1, Math.floor(req.credits)),
-      pkr_amount: Math.max(1, Math.floor(req.pkrAmount)),
-      reference_id: req.referenceId.slice(0, 120),
-      status: 'pending_verification',
-    });
-  } catch {}
+    const { data, error } = await supabase
+      .from('credit_requests')
+      .insert({
+        user_id: user.id,
+        email: (user.email || req.email).slice(0, 160),
+        method: req.method,
+        pack_title: req.packTitle.slice(0, 120),
+        credits: Math.max(1, Math.floor(req.credits)),
+        pkr_amount: Math.max(1, Math.floor(req.pkrAmount)),
+        reference_id: req.referenceId.slice(0, 120),
+        status: 'pending_verification',
+      })
+      .select('id')
+      .single();
+
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, id: data?.id };
+  } catch {
+    return { ok: false, error: 'Unable to submit checkout request.' };
+  }
 }
 
 export async function fetchSupabaseLeaderboard(limit = 50): Promise<SupabaseLeaderboardRow[]> {
@@ -229,5 +289,155 @@ export async function fetchSupabaseLeaderboard(limit = 50): Promise<SupabaseLead
     return data as SupabaseLeaderboardRow[];
   } catch {
     return [];
+  }
+}
+
+export async function fetchAdminConfigFromSupabase(
+  fallback: AdminConfig
+): Promise<AdminConfig> {
+  if (!supabase) return fallback;
+  try {
+    const { data, error } = await supabase
+      .from('app_config')
+      .select('config')
+      .eq('id', 'global')
+      .maybeSingle();
+
+    if (error || !data || !data.config || typeof data.config !== 'object') return fallback;
+    const parsed = data.config as Partial<AdminConfig>;
+    return {
+      ...fallback,
+      ...parsed,
+      enabledRoomIds: Array.isArray(parsed.enabledRoomIds)
+        ? parsed.enabledRoomIds
+        : fallback.enabledRoomIds,
+      paymentMethods: {
+        ...fallback.paymentMethods,
+        ...(parsed.paymentMethods || {}),
+      },
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export async function saveAdminConfigToSupabase(cfg: AdminConfig): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
+  try {
+    const { transferLogs: _tl, pendingCheckouts: _pc, ...storable } = cfg;
+    const { error } = await supabase
+      .from('app_config')
+      .upsert({ id: 'global', config: storable }, { onConflict: 'id' });
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Unable to save admin configuration.' };
+  }
+}
+
+export async function fetchAdminPlayersFromSupabase(): Promise<SupabaseAdminPlayerRow[]> {
+  if (!supabase) return [];
+  try {
+    const { data, error } = await supabase
+      .from('player_profiles')
+      .select('user_id, email, display_name, level, coins, wins, pool_wins, snooker_wins, ludo_wins, win_streak')
+      .order('coins', { ascending: false })
+      .limit(200);
+    if (error || !Array.isArray(data)) return [];
+    return data as SupabaseAdminPlayerRow[];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchAdminTransfersFromSupabase(): Promise<CreditTransferLog[]> {
+  if (!supabase) return [];
+  try {
+    const { data, error } = await supabase
+      .from('credit_transfers')
+      .select('id, to_email, amount, by_email, note, created_at')
+      .order('created_at', { ascending: false })
+      .limit(40);
+    if (error || !Array.isArray(data)) return [];
+    return data.map((row) => ({
+      id: row.id,
+      toEmail: row.to_email,
+      amount: row.amount,
+      byEmail: row.by_email,
+      note: row.note,
+      timestamp: row.created_at,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchPendingCheckoutsFromSupabase(): Promise<CheckoutPlaceholderRequest[]> {
+  if (!supabase) return [];
+  try {
+    const { data, error } = await supabase
+      .from('credit_requests')
+      .select('id, email, method, pack_title, credits, pkr_amount, reference_id, status, created_at')
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (error || !Array.isArray(data)) return [];
+    return data.map((row) => ({
+      id: row.id,
+      email: row.email,
+      method: row.method as 'easypaisa' | 'jazzcash' | 'bank',
+      packTitle: row.pack_title,
+      credits: row.credits,
+      pkrAmount: row.pkr_amount,
+      referenceId: row.reference_id,
+      status: row.status === 'approved' ? 'approved' : 'pending_verification',
+      timestamp: row.created_at,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function approveCheckoutInSupabase(
+  req: CheckoutPlaceholderRequest
+): Promise<{ ok: boolean; log?: CreditTransferLog; error?: string }> {
+  if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
+  try {
+    const grantRes = await adminGrantCreditsInSupabase({
+      toEmail: req.email,
+      amount: req.credits,
+      note: `Checkout Approved (${req.method.toUpperCase()} Ref: ${req.referenceId})`,
+    });
+    if (!grantRes.ok) return grantRes;
+
+    const { error } = await supabase
+      .from('credit_requests')
+      .update({ status: 'approved' })
+      .eq('id', req.id);
+    if (error) return { ok: false, error: error.message };
+    return grantRes;
+  } catch {
+    return { ok: false, error: 'Failed to approve checkout request.' };
+  }
+}
+
+export async function adminGrantCreditsInSupabase(params: {
+  toEmail: string;
+  amount: number;
+  note?: string;
+}): Promise<{ ok: boolean; log?: CreditTransferLog; error?: string }> {
+  if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
+  try {
+    const { data, error } = await supabase.rpc('admin_grant_credits', {
+      target_email: params.toEmail.trim().toLowerCase(),
+      grant_amount: Math.floor(params.amount),
+      grant_note: params.note?.trim() || 'Super-Admin Direct Credit Grant',
+    });
+    if (error) return { ok: false, error: error.message };
+    return {
+      ok: true,
+      log: data as CreditTransferLog,
+    };
+  } catch {
+    return { ok: false, error: 'Transfer failed. Ensure the player has signed in at least once.' };
   }
 }

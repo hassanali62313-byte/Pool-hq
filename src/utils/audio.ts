@@ -1,7 +1,5 @@
 import { AudioSettings } from '../types';
 
-const AUDIO_STORAGE_KEY = 'cue_arcade_audio_v1';
-
 export type AudioEventHook =
   | 'cueStrike'
   | 'ballHit'
@@ -47,19 +45,6 @@ class SoundSystem {
 
   constructor() {
     if (typeof window !== 'undefined') {
-      try {
-        const raw = localStorage.getItem(AUDIO_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          this.settings = {
-            muted: Boolean(parsed.muted),
-            sfxVolume: typeof parsed.sfxVolume === 'number' ? Math.max(0, Math.min(1, parsed.sfxVolume)) : 0.85,
-            ambienceVolume: typeof parsed.ambienceVolume === 'number' ? Math.max(0, Math.min(1, parsed.ambienceVolume)) : 0.35,
-            uiVolume: typeof parsed.uiVolume === 'number' ? Math.max(0, Math.min(1, parsed.uiVolume)) : 0.75,
-          };
-        }
-      } catch {}
-
       const unlock = () => {
         this.unlock();
       };
@@ -102,9 +87,7 @@ class SoundSystem {
   }
 
   private persistSettings() {
-    try {
-      localStorage.setItem(AUDIO_STORAGE_KEY, JSON.stringify(this.settings));
-    } catch {}
+    // Kept in memory; database storage is exclusively Supabase.
   }
 
   public getSettings(): AudioSettings {
