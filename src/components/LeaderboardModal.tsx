@@ -1,41 +1,111 @@
-import React, { useState } from 'react';
-import { X, Trophy, Award, Medal, Globe, Sparkles } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { PlayerProfile } from '../types';
+import { soundSystem } from '../utils/audio';
+import { X, Trophy, Crown } from 'lucide-react';
 
 interface LeaderboardModalProps {
+  profile: PlayerProfile;
   onClose: () => void;
 }
 
-export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({ onClose }) => {
+type Segment = 'overall' | 'ludo' | 'pool_8ball' | 'snooker';
+
+export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({ profile, onClose }) => {
+  const [segment, setSegment] = useState<Segment>('overall');
   const [regionFilter, setRegionFilter] = useState<'all' | 'pk' | 'uae' | 'uk' | 'jp'>('all');
 
-  const leaders = [
-    { rank: 1, name: 'Alex "The Shark" Vance', country: 'United Kingdom', flag: '🇬🇧', region: 'uk', tier: 'Diamond 💎', wins: 142, credits: '1,250,000 Cr', streak: 18 },
-    { rank: 2, name: 'Hassan Ali', country: 'Pakistan', flag: '🇵🇰', region: 'pk', tier: 'Platinum 👑', wins: 98, credits: '890,500 Cr', streak: 12 },
-    { rank: 3, name: 'Viktor Rostov', country: 'Japan', flag: '🇯🇵', region: 'jp', tier: 'Gold 🥇', wins: 85, credits: '740,200 Cr', streak: 9 },
-    { rank: 4, name: 'Elena Sterling', country: 'United Arab Emirates', flag: '🇦🇪', region: 'uae', tier: 'Silver 🥈', wins: 72, credits: '550,000 Cr', streak: 6 },
-    { rank: 5, name: 'Tariq Mehmood', country: 'Pakistan', flag: '🇵🇰', region: 'pk', tier: 'Bronze 🥉', wins: 64, credits: '420,100 Cr', streak: 4 },
-  ];
+  const leaders = useMemo(() => {
+    const base = [
+      { id: '1', name: 'Alex "The Cue" Vance', country: 'United Kingdom', flag: '🇬🇧', region: 'uk', tier: 'Grandmaster', poolWins: 68, snookerWins: 42, ludoWins: 32, streak: 14 },
+      { id: '2', name: 'Hassan Ali', country: 'Pakistan', flag: '🇵🇰', region: 'pk', tier: 'Club Legend', poolWins: 54, snookerWins: 31, ludoWins: 48, streak: 11 },
+      { id: '3', name: 'Kenji Takahashi', country: 'Japan', flag: '🇯🇵', region: 'jp', tier: 'Pro Tactician', poolWins: 41, snookerWins: 38, ludoWins: 25, streak: 9 },
+      { id: '4', name: 'Amina Al-Mansoor', country: 'UAE', flag: '🇦🇪', region: 'uae', tier: 'Pro Tactician', poolWins: 29, snookerWins: 18, ludoWins: 61, streak: 8 },
+      { id: '5', name: 'Tariq Mehmood', country: 'Pakistan', flag: '🇵🇰', region: 'pk', tier: 'Challenger', poolWins: 34, snookerWins: 14, ludoWins: 29, streak: 5 },
+      {
+        id: 'you',
+        name: `${profile.displayName} (You)`,
+        country: 'Pakistan',
+        flag: '🇵🇰',
+        region: 'pk',
+        tier: `Lv.${profile.level}`,
+        poolWins: profile.poolWins ?? profile.wins,
+        snookerWins: profile.snookerWins ?? 0,
+        ludoWins: profile.ludoWins ?? 0,
+        streak: profile.winStreak,
+      },
+    ];
 
-  const filteredLeaders = regionFilter === 'all' ? leaders : leaders.filter(l => l.region === regionFilter);
+    const withMetric = base.map((entry) => {
+      const totalWins = entry.poolWins + entry.snookerWins + entry.ludoWins;
+      const metricWins =
+        segment === 'ludo'
+          ? entry.ludoWins
+          : segment === 'pool_8ball'
+          ? entry.poolWins
+          : segment === 'snooker'
+          ? entry.snookerWins
+          : totalWins;
+      return { ...entry, totalWins, metricWins };
+    });
+
+    return withMetric
+      .filter((l) => (regionFilter === 'all' ? true : l.region === regionFilter))
+      .sort((a, b) => b.metricWins - a.metricWins)
+      .map((item, idx) => ({ ...item, rank: idx + 1 }));
+  }, [profile, regionFilter, segment]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm select-none">
-      <div className="relative w-full max-w-lg p-8 rounded-3xl border border-emerald-500/30 bg-white shadow-2xl space-y-6 text-[#1F1A17] animate-in fade-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between border-b border-emerald-100 pb-4">
+    <div className="fixed inset-0 z-[115] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm select-none">
+      <div className="relative w-full max-w-2xl p-6 sm:p-7 rounded-3xl border border-[#D8C7B4] dark:border-[#3A2D28] bg-[#FDF8F2] dark:bg-[#191412] shadow-2xl space-y-4 text-[#1F1A17] dark:text-[#F5EFE6] animate-in fade-in zoom-in-95 duration-200">
+        <div className="flex items-center justify-between border-b border-[#E7DCD0] dark:border-[#3A2D28] pb-3.5">
           <div>
-            <h2 className="text-xl font-serif font-bold text-red-600">Country Leaderboards & Regional Pride</h2>
-            <p className="text-xs text-neutral-500">Top billiards sharks ranked by country and global earnings.</p>
+            <h2 className="text-xl font-serif font-bold text-[#9E1B24] dark:text-[#F0525B] flex items-center gap-2">
+              <Trophy className="w-5 h-5 text-amber-500" />
+              Segmented Skill Leaderboards
+            </h2>
+            <p className="text-xs text-[#6B5B51] dark:text-[#B8A89A]">
+              Rankings segmented across Overall, Luxury Ludo, 8-Ball Pool, and Full Snooker.
+            </p>
           </div>
-          <button 
-            onClick={onClose}
-            className="p-2 rounded-full border border-emerald-200 hover:bg-emerald-50 text-neutral-500 hover:text-[#1F1A17] transition-colors"
+          <button
+            type="button"
+            onClick={() => {
+              soundSystem.playUITap();
+              onClose();
+            }}
+            className="btn-emboss-surface btn-emboss-sm p-2 rounded-full"
+            aria-label="Close leaderboard"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
+        {/* Discipline Segments */}
+        <div className="grid grid-cols-4 gap-1.5 rounded-xl bg-white dark:bg-[#0F0C0B] p-1.5 border border-[#E7DCD0] dark:border-[#3A2D28]">
+          {[
+            { id: 'overall', label: 'Overall' },
+            { id: 'ludo', label: 'Ludo' },
+            { id: 'pool_8ball', label: '8-Ball Pool' },
+            { id: 'snooker', label: 'Snooker' },
+          ].map((seg) => (
+            <button
+              key={seg.id}
+              type="button"
+              onClick={() => {
+                soundSystem.playUITap();
+                setSegment(seg.id as Segment);
+              }}
+              className={`py-1.5 text-[11px] font-bold rounded-lg ${
+                segment === seg.id ? 'btn-emboss-gold btn-emboss-sm' : 'btn-emboss-surface btn-emboss-sm'
+              }`}
+            >
+              {seg.label}
+            </button>
+          ))}
+        </div>
+
         {/* Region Filter */}
-        <div className="flex rounded-xl bg-[#F0FDF4] p-1 border border-emerald-200 gap-1 overflow-x-auto">
+        <div className="flex rounded-xl bg-[#FAF6F0] dark:bg-[#0F0C0B] p-1.5 border border-[#E7DCD0] dark:border-[#3A2D28] gap-1.5 overflow-x-auto">
           {[
             { id: 'all', label: 'Global' },
             { id: 'pk', label: '🇵🇰 Pakistan' },
@@ -45,32 +115,59 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({ onClose }) =
           ].map((reg) => (
             <button
               key={reg.id}
-              onClick={() => setRegionFilter(reg.id as any)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${regionFilter === reg.id ? 'bg-red-600 text-white shadow' : 'text-neutral-600 hover:text-[#1F1A17]'}`}
+              type="button"
+              onClick={() => {
+                soundSystem.playUITap();
+                setRegionFilter(reg.id as 'all' | 'pk' | 'uae' | 'uk' | 'jp');
+              }}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg whitespace-nowrap ${
+                regionFilter === reg.id ? 'btn-emboss-crimson btn-emboss-sm' : 'btn-emboss-surface btn-emboss-sm'
+              }`}
             >
               {reg.label}
             </button>
           ))}
         </div>
 
-        <div className="space-y-3 max-h-[50vh] overflow-y-auto pr-1">
-          {filteredLeaders.map((l) => (
-            <div key={l.rank} className="flex items-center justify-between p-4 rounded-2xl bg-[#F0FDF4] border border-emerald-200 hover:border-emerald-400 transition-all shadow-sm">
-              <div className="flex items-center gap-4">
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center font-serif font-bold text-xs ${l.rank === 1 ? 'bg-amber-400 text-neutral-950 shadow-md' : l.rank === 2 ? 'bg-slate-300 text-neutral-900' : l.rank === 3 ? 'bg-amber-700 text-white' : 'bg-neutral-200 text-neutral-700'}`}>
-                  {l.rank}
+        <div className="space-y-2.5 max-h-[48vh] overflow-y-auto pr-1">
+          {leaders.map((l) => (
+            <div
+              key={l.id}
+              className={`flex items-center justify-between p-3.5 rounded-2xl border shadow-sm transition-all ${
+                l.id === 'you'
+                  ? 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-400/70'
+                  : 'bg-white dark:bg-[#0F0C0B] border-[#E7DCD0] dark:border-[#3A2D28]'
+              }`}
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div
+                  className={`w-8 h-8 rounded-full flex items-center justify-center font-serif font-bold text-xs shrink-0 ${
+                    l.rank === 1
+                      ? 'bg-[#D99B26] text-[#1F1A17] shadow-md'
+                      : l.rank === 2
+                      ? 'bg-[#D8C7B4] text-[#1F1A17]'
+                      : l.rank === 3
+                      ? 'bg-[#9E1B24] text-white'
+                      : 'bg-[#FAF6F0] dark:bg-[#241E1B] text-[#5C4E45] dark:text-[#C4B5A7] border border-[#E7DCD0] dark:border-[#3A2D28]'
+                  }`}
+                >
+                  {l.rank === 1 ? <Crown className="w-4 h-4" /> : l.rank}
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-base">{l.flag}</span>
-                    <h4 className="text-sm font-serif font-bold text-[#1F1A17]">{l.name}</h4>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-600/10 text-emerald-700 font-semibold">{l.tier}</span>
+                    <h4 className="text-sm font-serif font-bold truncate">{l.name}</h4>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FAF6F0] dark:bg-[#191412] border border-[#E7DCD0] dark:border-[#3A2D28] text-[#9E1B24] dark:text-[#F0525B] font-semibold">
+                      {l.tier}
+                    </span>
                   </div>
-                  <p className="text-[11px] text-neutral-500">{l.country} · {l.wins} Wins · Streak: {l.streak}</p>
+                  <p className="text-[11px] text-[#6B5B51] dark:text-[#B8A89A]">
+                    {l.country} · Streak: {l.streak}
+                  </p>
                 </div>
               </div>
-              <div className="text-right font-mono text-xs font-bold text-emerald-700">
-                {l.credits}
+              <div className="text-right font-mono text-xs font-bold text-[#9E1B24] dark:text-[#F3D078] whitespace-nowrap shrink-0">
+                {l.metricWins} Wins
               </div>
             </div>
           ))}

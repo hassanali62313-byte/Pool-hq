@@ -1,68 +1,97 @@
 import React, { useState } from 'react';
-import { X, Target, Trophy, CheckCircle2, Sparkles, Gift } from 'lucide-react';
+import { DailyChallenge } from '../types';
+import { X, CheckCircle2, Coins, Sparkles } from 'lucide-react';
+import { soundSystem } from '../utils/audio';
 
 interface ChallengesModalProps {
-  credits: number;
-  onUpdateCredits: (newCredits: number) => void;
+  challenges: DailyChallenge[];
+  onClaimChallenge: (challengeId: string) => void;
   onClose: () => void;
 }
 
-export const ChallengesModal: React.FC<ChallengesModalProps> = ({ credits, onUpdateCredits, onClose }) => {
-  const [challenges, setChallenges] = useState([
-    { id: 'c1', title: 'Win 3 Online Matches', progress: 2, target: 3, reward: 15000, claimed: false },
-    { id: 'c2', title: 'Pot 10 Solid Balls', progress: 7, target: 10, reward: 10000, claimed: false },
-    { id: 'c3', title: 'Achieve a 3x Win Streak', progress: 3, target: 3, reward: 25000, claimed: true },
-    { id: 'c4', title: 'Execute a Clean Break Pot', progress: 1, target: 1, reward: 20000, claimed: false },
-  ]);
+export const ChallengesModal: React.FC<ChallengesModalProps> = ({
+  challenges,
+  onClaimChallenge,
+  onClose,
+}) => {
+  const [claimedNotice, setClaimedNotice] = useState<string | null>(null);
 
-  const handleClaim = (id: string, reward: number) => {
-    setChallenges(prev => prev.map(c => c.id === id ? { ...c, claimed: true } : c));
-    onUpdateCredits(credits + reward);
-    alert(`Successfully claimed reward! +${reward.toLocaleString()} Credits added to your wallet.`);
+  const handleClaim = (ch: DailyChallenge) => {
+    if (ch.claimed || ch.progress < ch.target) return;
+    soundSystem.playCoinJingle();
+    onClaimChallenge(ch.id);
+    setClaimedNotice(`Claimed +${ch.coinReward} Coins and +${ch.xpReward} XP for "${ch.title}"!`);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm select-none">
-      <div className="relative w-full max-w-lg p-8 rounded-3xl border border-emerald-500/30 bg-white shadow-2xl space-y-6 text-[#1F1A17] animate-in fade-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between border-b border-emerald-100 pb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm select-none">
+      <div className="relative w-full max-w-lg p-6 sm:p-8 rounded-3xl border border-red-200 dark:border-[#3A2D28] bg-[#FDF8F2] dark:bg-[#191412] shadow-2xl space-y-5 text-[#1F1A17] dark:text-[#F5EFE6] animate-in fade-in zoom-in-95 duration-200">
+        <div className="flex items-center justify-between border-b border-red-200 dark:border-[#3A2D28] pb-4">
           <div>
-            <h2 className="text-xl font-serif font-bold text-red-600">Daily & Weekly Challenges</h2>
-            <p className="text-xs text-neutral-500">Complete bite-sized goals to earn bonus credits and XP.</p>
+            <h2 className="text-xl font-serif font-bold text-[#9E1B24] dark:text-[#F0525B]">Daily Quick Challenges</h2>
+            <p className="text-xs text-neutral-600 dark:text-[#C4B5A7]">Complete live match goals to earn bonus coins and XP.</p>
           </div>
-          <button 
+          <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-full border border-emerald-200 hover:bg-emerald-50 text-neutral-500 hover:text-[#1F1A17] transition-colors"
+            aria-label="Close"
+            className="btn-emboss-surface btn-emboss-sm p-2 rounded-full"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+        {claimedNotice && (
+          <div className="px-3.5 py-2.5 rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200 text-xs font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
+            <span>{claimedNotice}</span>
+          </div>
+        )}
+
+        <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
           {challenges.map((ch) => {
             const isCompleted = ch.progress >= ch.target;
+            const pct = Math.min(100, Math.round((ch.progress / ch.target) * 100));
+
             return (
-              <div key={ch.id} className="p-4 rounded-2xl bg-[#F0FDF4] border border-emerald-200 space-y-3">
-                <div className="flex items-center justify-between">
+              <div key={ch.id} className="p-4 rounded-2xl bg-white dark:bg-[#0F0C0B] border border-red-200/80 dark:border-[#3A2D28] space-y-2.5 shadow-xs">
+                <div className="flex items-center justify-between gap-2">
                   <div className="space-y-0.5">
-                    <h4 className="text-sm font-serif font-bold text-[#1F1A17]">{ch.title}</h4>
-                    <p className="text-[11px] text-neutral-500 font-mono">Progress: {ch.progress} / {ch.target}</p>
+                    <h4 className="text-sm font-serif font-bold text-[#1F1A17] dark:text-[#F5EFE6]">{ch.title}</h4>
+                    <p className="text-[11px] text-neutral-500 dark:text-[#B8A89A] font-mono tabular-nums">
+                      Progress: {Math.min(ch.progress, ch.target)} / {ch.target}
+                    </p>
                   </div>
-                  <span className="text-xs font-mono font-bold text-emerald-700">+{ch.reward.toLocaleString()} Cr</span>
+                  <div className="text-right text-xs font-mono font-bold tabular-nums">
+                    <div className="text-amber-700 dark:text-amber-400 flex items-center justify-end gap-1">
+                      <Coins className="w-3.5 h-3.5 text-amber-500" />
+                      +{ch.coinReward}
+                    </div>
+                    <div className="text-[#9E1B24] dark:text-[#F0525B] flex items-center justify-end gap-1 text-[11px]">
+                      <Sparkles className="w-3 h-3" />
+                      +{ch.xpReward} XP
+                    </div>
+                  </div>
                 </div>
 
-                <div className="w-full h-2 rounded-full bg-emerald-100 overflow-hidden">
-                  <div 
-                    className="h-full bg-emerald-600 transition-all duration-500" 
-                    style={{ width: `${Math.min(100, (ch.progress / ch.target) * 100)}%` }}
+                <div className="w-full h-2 rounded-full bg-[#FDF8F2] dark:bg-[#191412] border border-red-100 dark:border-[#3A2D28] overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#9E1B24] to-amber-500 transition-all duration-500"
+                    style={{ width: `${pct}%` }}
                   />
                 </div>
 
                 <button
-                  onClick={() => handleClaim(ch.id, ch.reward)}
+                  type="button"
+                  onClick={() => handleClaim(ch)}
                   disabled={!isCompleted || ch.claimed}
-                  className={`w-full py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all shadow-sm ${ch.claimed ? 'bg-neutral-200 text-neutral-500 cursor-not-allowed' : isCompleted ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-neutral-100 text-neutral-400 cursor-not-allowed'}`}
+                  className={`w-full py-2 rounded-xl text-xs font-bold uppercase tracking-wider ${
+                    ch.claimed || !isCompleted
+                      ? 'btn-emboss-disabled'
+                      : 'btn-emboss-crimson'
+                  }`}
                 >
-                  {ch.claimed ? 'Reward Claimed ✓' : isCompleted ? 'Claim Reward' : 'In Progress'}
+                  {ch.claimed ? 'Claimed ✓' : isCompleted ? 'Claim Reward' : 'In Progress'}
                 </button>
               </div>
             );

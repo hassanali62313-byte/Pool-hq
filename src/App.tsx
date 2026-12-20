@@ -1,34 +1,78 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import React, { useState, useEffect } from 'react';
-import { GameMode, GameState, TableConfig, TrickShot } from './types';
+import React, { useEffect, useState } from 'react';
+import {
+  AIDifficulty,
+  AdminConfig,
+  BallSetStyle,
+  CheckoutPlaceholderRequest,
+  CueStyle,
+  DiceSkin,
+  FeltColor,
+  GameCategory,
+  GameMode,
+  GameState,
+  LobbyRoom,
+  LudoBoardTheme,
+  MatchSummaryData,
+  PlayerProfile,
+  TableConfig,
+  TrickShot,
+} from './types';
 import { LoginScreen } from './components/LoginScreen';
 import { Navbar } from './components/Navbar';
 import { RoomsHub } from './components/RoomsHub';
 import { CommunityFeed } from './components/CommunityFeed';
 import { Pool2DEngine } from './components/Pool2DEngine';
+import { LudoEngine } from './components/LudoEngine';
 import { TableCustomizer } from './components/TableCustomizer';
-import { TrickShotSelector } from './components/TrickShotSelector';
 import { GameOverModal } from './components/GameOverModal';
-import { CashExchangeModal } from './components/CashExchangeModal';
-import { TournamentsModal } from './components/TournamentsModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { ShopModal } from './components/ShopModal';
-import { SnookerModal } from './components/SnookerModal';
 import { SuperAdminDashboard } from './components/SuperAdminDashboard';
 import { DailyRewardModal } from './components/DailyRewardModal';
-import { ReferralModal } from './components/ReferralModal';
-import { VipPassModal } from './components/VipPassModal';
-import { PreMatchSetupModal } from './components/PreMatchSetupModal';
 import { ChallengesModal } from './components/ChallengesModal';
+import { SnookerModal } from './components/SnookerModal';
+import { TournamentsModal } from './components/TournamentsModal';
+import { AudioMixerPopover } from './components/AudioMixerPopover';
+import { TitleScreen } from './components/TitleScreen';
 import { soundSystem } from './utils/audio';
+import {
+  appendCheckoutPlaceholder,
+  applyMatchOutcomeToProfile,
+  loadAdminConfig,
+  loadProfile,
+  mergeGuestIntoEmailProfile,
+  saveAdminConfig,
+  saveProfile,
+  SUPER_ADMIN_EMAIL,
+} from './utils/progression';
+import { Gift } from 'lucide-react';
+
+const SNOOKER_PRIZE_BY_DIFFICULTY: Record<AIDifficulty, number> = {
+  casual: 15,
+  pro: 30,
+  master: 60,
+};
+
+const DEFAULT_FALLBACK_ROOM: LobbyRoom = {
+  id: 'pool_free',
+  name: 'Free Practice & Friendly Table',
+  tier: 'free',
+  stakesLabel: 'Tier 1 · Free Room',
+  country: 'Pakistan',
+  flag: '🇵🇰',
+  arenaId: 'pk',
+  themeLabel: 'Zero Entry Fee · Skill Practice',
+  felt: 'emerald',
+  trim: 'brass',
+  cue: 'carbon',
+  fee: 0,
+  prize: 10,
+  aiDifficulty: 'casual',
+  mode: 'AI',
+  gameCategory: 'pool_8ball',
+};
 
 export default function App() {
-  const SUPER_ADMIN_EMAIL = 'hassan.ali62313@gmail.com';
-
   const [loggedInEmail, setLoggedInEmail] = useState<string | null>(() => {
     try {
       return localStorage.getItem('pool_logged_in_email');
@@ -37,69 +81,104 @@ export default function App() {
     }
   });
 
-  const [gameState, setGameState] = useState<GameState>('LOBBY');
+  const [profile, setProfile] = useState<PlayerProfile>(() => loadProfile(loggedInEmail));
+  const [adminConfig, setAdminConfig] = useState<AdminConfig>(() => loadAdminConfig());
+
+  const [gameState, setGameState] = useState<GameState>('TITLE');
   const [activeTab, setActiveTab] = useState<'rooms' | 'feed'>('rooms');
+  const [activeCategory, setActiveCategory] = useState<GameCategory>('pool_8ball');
   const [gameMode, setGameMode] = useState<GameMode>('AI');
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(soundSystem.isEnabled());
   const [isCustomizerOpen, setIsCustomizerOpen] = useState<boolean>(false);
-  const [isTrickSelectorOpen, setIsTrickSelectorOpen] = useState<boolean>(false);
-  const [isCashOpen, setIsCashOpen] = useState<boolean>(false);
-  const [isTournamentOpen, setIsTournamentOpen] = useState<boolean>(false);
+  const [customizerTab, setCustomizerTab] = useState<'tables' | 'cues' | 'ludo'>('tables');
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState<boolean>(false);
   const [isShopOpen, setIsShopOpen] = useState<boolean>(false);
-  const [isSnookerOpen, setIsSnookerOpen] = useState<boolean>(false);
+  const [isTournamentsOpen, setIsTournamentsOpen] = useState<boolean>(false);
+  const [isAudioMixerOpen, setIsAudioMixerOpen] = useState<boolean>(false);
   const [isSuperAdminOpen, setIsSuperAdminOpen] = useState<boolean>(false);
   const [isDailyRewardOpen, setIsDailyRewardOpen] = useState<boolean>(false);
-  const [isReferralOpen, setIsReferralOpen] = useState<boolean>(false);
-  const [isVipPassOpen, setIsVipPassOpen] = useState<boolean>(false);
-  const [isPreMatchOpen, setIsPreMatchOpen] = useState<boolean>(false);
   const [isChallengesOpen, setIsChallengesOpen] = useState<boolean>(false);
-  const [pendingGameData, setPendingGameData] = useState<{ mode: GameMode; fee: number; prize: number } | null>(null);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
+  const [isSnookerModalOpen, setIsSnookerModalOpen] = useState<boolean>(false);
+  const [welcomeToast, setWelcomeToast] = useState<string | null>(null);
   const [selectedTrick, setSelectedTrick] = useState<TrickShot | null>(null);
 
-  const [credits, setCredits] = useState<number>(500000); // Starting wallet
-  const [currentRoomFee, setCurrentRoomFee] = useState<number>(0);
-  const [currentPrizePool, setCurrentPrizePool] = useState<number>(0);
-  const [selectedArena, setSelectedArena] = useState<string>('pk');
-  
-  const [gameOverData, setGameOverData] = useState<{ title: string; message: string } | null>(null);
-
-  const [tableConfig, setTableConfig] = useState<TableConfig>({
-    felt: 'crimson',
-    trim: 'brass',
-    cue: 'mahogany',
-    atmosphere: 'AMBER_LOUNGE',
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      const saved = localStorage.getItem('pool_ui_theme');
+      return saved === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
   });
 
   useEffect(() => {
-    if (!loggedInEmail) return;
+    const root = document.documentElement;
+    root.classList.toggle('dark', theme === 'dark');
     try {
-      const emailKey = loggedInEmail.toLowerCase();
-      const saved = localStorage.getItem(`pool_wallet_credits_${emailKey}`);
-      if (saved) {
-        setCredits(parseInt(saved) || 500000);
-      } else {
-        setCredits(500000);
-        localStorage.setItem(`pool_wallet_credits_${emailKey}`, '500000');
-      }
+      localStorage.setItem('pool_ui_theme', theme);
     } catch {}
-  }, [loggedInEmail]);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', theme === 'dark' ? '#0D0B0A' : '#9E1B24');
+    }
+  }, [theme]);
 
-  const handleUpdateCredits = (newCredits: number) => {
-    setCredits(newCredits);
-    if (!loggedInEmail) return;
-    try {
-      const emailKey = loggedInEmail.toLowerCase();
-      localStorage.setItem(`pool_wallet_credits_${emailKey}`, newCredits.toString());
-    } catch {}
+  const handleToggleTheme = () => {
+    soundSystem.playUITap();
+    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   };
 
-  const handleLogin = (email: string) => {
+  const [activeRoom, setActiveRoom] = useState<LobbyRoom>(DEFAULT_FALLBACK_ROOM);
+  const [matchKey, setMatchKey] = useState<number>(0);
+  const [matchSummary, setMatchSummary] = useState<MatchSummaryData | null>(null);
+
+  const [tableConfig, setTableConfig] = useState<TableConfig>(() => ({
+    felt: profile.equippedFelt || 'emerald',
+    trim: 'brass',
+    cue: profile.equippedCue || 'carbon',
+    atmosphere: 'AMBER_LOUNGE',
+    ballSet: profile.equippedBallSet || 'classic',
+    ludoBoard: profile.equippedLudoBoard || 'modern_pastel',
+    diceSkin: profile.equippedDiceSkin || 'royal_obsidian_gold',
+    ludoPiece: profile.equippedLudoPiece || 'knight',
+  }));
+
+  const isSuperAdmin = Boolean(loggedInEmail && loggedInEmail.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase());
+  const unlimitedAdmin = isSuperAdmin && adminConfig.unlimitedAdminCredits;
+
+  const updateCoins = (newCoins: number) => {
+    setProfile((prev) => saveProfile({ ...prev, coins: Math.max(0, newCoins) }));
+  };
+
+  const handleUpdateAdminConfig = (next: AdminConfig) => {
+    setAdminConfig(next);
+    saveAdminConfig(next);
+  };
+
+  const handleUpdateTableConfig = (partial: Partial<TableConfig>) => {
+    setTableConfig((prev) => {
+      const next = { ...prev, ...partial };
+      setProfile((p) =>
+        saveProfile({
+          ...p,
+          equippedFelt: next.felt,
+          equippedCue: next.cue,
+          equippedBallSet: next.ballSet,
+          equippedLudoBoard: next.ludoBoard,
+          equippedDiceSkin: next.diceSkin,
+          equippedLudoPiece: next.ludoPiece,
+        })
+      );
+      return next;
+    });
+  };
+
+  const handleLogin = (email: string): { ok: boolean; error?: string } => {
     try {
       const blocked = JSON.parse(localStorage.getItem('pool_blocked_emails') || '[]');
       if (blocked.includes(email.toLowerCase())) {
-        alert('Access Denied: This account has been blocked by the Super Admin.');
-        return;
+        return { ok: false, error: 'This account has been disabled by the administrator.' };
       }
     } catch {}
 
@@ -108,239 +187,561 @@ export default function App() {
       localStorage.setItem('pool_logged_in_email', email);
     } catch {}
 
-    // If super admin email, open admin dashboard automatically
+    const { profile: nextProfile, welcomeAwarded } = mergeGuestIntoEmailProfile(email);
+    setProfile(nextProfile);
+    setTableConfig((prev) => ({
+      ...prev,
+      felt: nextProfile.equippedFelt || prev.felt,
+      cue: nextProfile.equippedCue || prev.cue,
+      ballSet: nextProfile.equippedBallSet || prev.ballSet,
+      ludoBoard: nextProfile.equippedLudoBoard || prev.ludoBoard,
+      diceSkin: nextProfile.equippedDiceSkin || prev.diceSkin,
+      ludoPiece: nextProfile.equippedLudoPiece || prev.ludoPiece,
+    }));
+    setIsAuthModalOpen(false);
+    soundSystem.playUITap();
+
+    if (welcomeAwarded) {
+      soundSystem.playCoinJingle();
+      setWelcomeToast('Welcome! +20 FREE Welcome Credits have been added to your wallet.');
+      setTimeout(() => setWelcomeToast(null), 5000);
+    }
+
     if (email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) {
       setIsSuperAdminOpen(true);
     }
+    return { ok: true };
   };
 
-  const handleLogout = () => {
+  const handleContinueAsGuest = () => {
     setLoggedInEmail(null);
-    setIsSuperAdminOpen(false);
     try {
       localStorage.removeItem('pool_logged_in_email');
     } catch {}
+    const guest = loadProfile(null);
+    setProfile(guest);
+    setIsAuthModalOpen(false);
+    setIsSuperAdminOpen(false);
   };
 
   const handleToggleSound = () => {
     const next = !soundEnabled;
     setSoundEnabled(next);
     soundSystem.setEnabled(next);
+    if (next) soundSystem.playUITap();
   };
 
-  const handleStartGame = (mode: GameMode, fee = 0, prize = 0) => {
-    setPendingGameData({ mode, fee, prize });
-    setIsPreMatchOpen(true);
-  };
-
-  const handleConfirmMatch = (setup: { cue: string; arena: string; table: TableConfig }) => {
-    setIsPreMatchOpen(false);
-    if (!pendingGameData) return;
-    const { mode, fee, prize } = pendingGameData;
-    setCurrentRoomFee(fee);
-    setCurrentPrizePool(prize);
-    setSelectedArena(setup.arena);
-    if (fee > 0) {
-      handleUpdateCredits(credits - fee);
+  const handleStartRoom = (room: LobbyRoom) => {
+    if (!unlimitedAdmin && profile.coins < room.fee) return;
+    if (!unlimitedAdmin && room.fee > 0) {
+      updateCoins(profile.coins - room.fee);
     }
-    setTableConfig(setup.table);
-    setGameMode(mode);
-    if (mode === 'TRICKS') {
-      setIsTrickSelectorOpen(true);
-    } else {
-      setSelectedTrick(null);
-      setGameState('PLAYING');
-    }
-  };
-
-  const handleSelectTrick = (trick: TrickShot) => {
-    setSelectedTrick(trick);
+    setActiveRoom({ ...room, gameCategory: 'pool_8ball' });
+    setGameMode(room.mode);
+    setSelectedTrick(null);
+    setMatchSummary(null);
+    setMatchKey((k) => k + 1);
     setGameState('PLAYING');
   };
 
-  const handleGameOver = (title: string, message: string) => {
-    if (currentPrizePool > 0 && title.includes('Victory')) {
-      // Winner takes all minus 5% admin fee
-      const netPrize = Math.round(currentPrizePool * 0.95);
-      handleUpdateCredits(credits + netPrize);
+  const handleStartSnooker = ({
+    mode,
+    aiDifficulty,
+    room,
+  }: {
+    mode: GameMode;
+    aiDifficulty: AIDifficulty;
+    room?: LobbyRoom;
+  }) => {
+    const fee = room ? room.fee : 0;
+    if (!unlimitedAdmin && profile.coins < fee) return;
+    if (!unlimitedAdmin && fee > 0) {
+      updateCoins(profile.coins - fee);
     }
-    setGameOverData({ title, message });
+
+    const snookerRoom: LobbyRoom = room
+      ? { ...room, mode, gameCategory: 'snooker' }
+      : {
+          id: mode === 'PRACTICE' ? 'snooker_free' : mode === 'LOCAL_2P' ? 'snooker_2p' : `snooker_free`,
+          name:
+            mode === 'PRACTICE'
+              ? 'Snooker Solo Practice'
+              : mode === 'LOCAL_2P'
+              ? 'Snooker 2P Match'
+              : `Full Snooker · ${aiDifficulty.charAt(0).toUpperCase() + aiDifficulty.slice(1)}`,
+          tier: 'free',
+          stakesLabel: 'WPBSA Official',
+          country: 'United Kingdom',
+          flag: '🇬🇧',
+          arenaId: 'uk',
+          themeLabel: 'Emerald Baize',
+          felt: tableConfig.felt,
+          trim: tableConfig.trim,
+          cue: tableConfig.cue,
+          fee: 0,
+          prize: mode === 'PRACTICE' ? 10 : mode === 'LOCAL_2P' ? 20 : SNOOKER_PRIZE_BY_DIFFICULTY[aiDifficulty],
+          aiDifficulty,
+          mode,
+          gameCategory: 'snooker',
+        };
+
+    setActiveRoom(snookerRoom);
+    setGameMode(mode);
+    setSelectedTrick(null);
+    setMatchSummary(null);
+    setMatchKey((k) => k + 1);
+    setGameState('PLAYING');
+  };
+
+  const handleStartLudo = (room: LobbyRoom) => {
+    if (!unlimitedAdmin && profile.coins < room.fee) return;
+    if (!unlimitedAdmin && room.fee > 0) {
+      updateCoins(profile.coins - room.fee);
+    }
+    setActiveRoom({ ...room, gameCategory: 'ludo' });
+    setGameMode(room.mode);
+    setMatchSummary(null);
+    setMatchKey((k) => k + 1);
+    setGameState('PLAYING');
+  };
+
+  const handleQuickMatch = () => {
+    handleStartRoom(DEFAULT_FALLBACK_ROOM);
+  };
+
+  const handlePracticeTable = () => {
+    setActiveRoom({
+      ...DEFAULT_FALLBACK_ROOM,
+      id: 'practice',
+      name: 'Free Practice Table',
+      fee: 0,
+      prize: 10,
+      mode: 'PRACTICE',
+      gameCategory: 'pool_8ball',
+    });
+    setGameMode('PRACTICE');
+    setSelectedTrick(null);
+    setMatchSummary(null);
+    setMatchKey((k) => k + 1);
+    setGameState('PLAYING');
+  };
+
+  const handleLocal2P = () => {
+    setActiveRoom({
+      ...DEFAULT_FALLBACK_ROOM,
+      id: 'local_2p',
+      name: 'Pass & Play (2P)',
+      fee: 0,
+      prize: 15,
+      mode: 'LOCAL_2P',
+      gameCategory: 'pool_8ball',
+    });
+    setGameMode('LOCAL_2P');
+    setSelectedTrick(null);
+    setMatchSummary(null);
+    setMatchKey((k) => k + 1);
+    setGameState('PLAYING');
+  };
+
+  const handleGameOver = (summary: MatchSummaryData) => {
+    const nextProfile = applyMatchOutcomeToProfile(profile, {
+      won: summary.won,
+      isPractice: summary.isPractice,
+      ballsPotted: summary.ballsPotted,
+      solidsPotted: Math.ceil(summary.ballsPotted / 2),
+      stripesPotted: Math.floor(summary.ballsPotted / 2),
+      combos: summary.combos,
+      bankShots: summary.bankShots,
+      coinsAwarded: summary.coinsAwarded,
+      xpEarned: summary.xpEarned,
+      category: activeRoom.gameCategory || 'pool_8ball',
+      roomName: activeRoom.name,
+      tier: activeRoom.tier || 'free',
+      entryPaid: activeRoom.fee,
+      scoreSummary: summary.subtitle,
+    });
+    setProfile(nextProfile);
+    setMatchSummary(summary);
     setGameState('ROUND_OVER');
   };
 
-  // If not logged in, show Login Screen
-  if (!loggedInEmail) {
-    return <LoginScreen onLogin={handleLogin} />;
-  }
+  const handleClaimChallenge = (challengeId: string) => {
+    const ch = profile.challenges.find((c) => c.id === challengeId);
+    if (!ch || ch.claimed || ch.progress < ch.target) return;
+    const updated = saveProfile({
+      ...profile,
+      coins: profile.coins + ch.coinReward,
+      xp: profile.xp + ch.xpReward,
+      challenges: profile.challenges.map((c) => (c.id === challengeId ? { ...c, claimed: true } : c)),
+    });
+    setProfile(updated);
+  };
 
-  const isSuperAdmin = loggedInEmail.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
+  const handleUnlockAndEquip = ({
+    type,
+    id,
+    price,
+  }: {
+    type: 'table' | 'cue' | 'ballSet' | 'ludoBoard' | 'diceSkin';
+    id: string;
+    price: number;
+  }): boolean => {
+    if (!unlimitedAdmin && profile.coins < price) return false;
+    const nextProfile: PlayerProfile = {
+      ...profile,
+      coins: unlimitedAdmin ? profile.coins : profile.coins - price,
+    };
+
+    if (type === 'table') {
+      const feltId = id as FeltColor;
+      if (!nextProfile.unlockedTables.includes(feltId)) {
+        nextProfile.unlockedTables = [...nextProfile.unlockedTables, feltId];
+      }
+      nextProfile.equippedFelt = feltId;
+      setTableConfig((prev) => ({ ...prev, felt: feltId }));
+    } else if (type === 'cue') {
+      const cueId = id as CueStyle;
+      if (!nextProfile.unlockedCues.includes(cueId)) {
+        nextProfile.unlockedCues = [...nextProfile.unlockedCues, cueId];
+      }
+      nextProfile.equippedCue = cueId;
+      setTableConfig((prev) => ({ ...prev, cue: cueId }));
+    } else if (type === 'ballSet') {
+      const bsId = id as BallSetStyle;
+      if (!nextProfile.unlockedBallSets.includes(bsId)) {
+        nextProfile.unlockedBallSets = [...nextProfile.unlockedBallSets, bsId];
+      }
+      nextProfile.equippedBallSet = bsId;
+      setTableConfig((prev) => ({ ...prev, ballSet: bsId }));
+    } else if (type === 'ludoBoard') {
+      const lbId = id as LudoBoardTheme;
+      const curr = nextProfile.unlockedLudoBoards || [];
+      if (!curr.includes(lbId)) {
+        nextProfile.unlockedLudoBoards = [...curr, lbId];
+      }
+      nextProfile.equippedLudoBoard = lbId;
+      setTableConfig((prev) => ({ ...prev, ludoBoard: lbId }));
+    } else if (type === 'diceSkin') {
+      const dsId = id as DiceSkin;
+      const curr = nextProfile.unlockedDiceSkins || [];
+      if (!curr.includes(dsId)) {
+        nextProfile.unlockedDiceSkins = [...curr, dsId];
+      }
+      nextProfile.equippedDiceSkin = dsId;
+      setTableConfig((prev) => ({ ...prev, diceSkin: dsId }));
+    }
+
+    setProfile(saveProfile(nextProfile));
+    return true;
+  };
+
+  const handleSubmitCheckoutPlaceholder = (
+    req: Omit<CheckoutPlaceholderRequest, 'id' | 'status' | 'timestamp'>
+  ) => {
+    const nextCfg = appendCheckoutPlaceholder(adminConfig, req);
+    setAdminConfig(nextCfg);
+  };
 
   return (
-    <div className="min-h-screen bg-[#F0FDF4] text-[#1F1A17] font-sans antialiased selection:bg-emerald-600 selection:text-white">
+    <div className="min-h-screen bg-[#FDF8F2] dark:bg-[#0D0B0A] text-[#1F1A17] dark:text-[#F5EFE6] font-sans antialiased selection:bg-[#9E1B24] selection:text-white transition-colors duration-200">
       <Navbar
-        onOpenCustomizer={() => setIsCustomizerOpen(true)}
+        onOpenCustomizer={() => {
+          setCustomizerTab(activeCategory === 'ludo' ? 'ludo' : 'tables');
+          setIsCustomizerOpen(true);
+        }}
         onOpenStats={() => setIsLeaderboardOpen(true)}
-        onOpenFeed={() => { setActiveTab('feed'); setGameState('LOBBY'); }}
+        onOpenFeed={() => {
+          setActiveTab('feed');
+          setGameState('LOBBY');
+        }}
         onOpenShop={() => setIsShopOpen(true)}
-        onOpenSnooker={() => setIsSnookerOpen(true)}
+        onOpenTournaments={() => setIsTournamentsOpen(true)}
+        onOpenAudioMixer={() => setIsAudioMixerOpen(true)}
         onOpenAdmin={() => setIsSuperAdminOpen(true)}
-        onLogout={handleLogout}
+        onOpenAccount={() => setIsAuthModalOpen(true)}
         loggedInEmail={loggedInEmail}
+        displayName={profile.displayName}
         isSuperAdmin={isSuperAdmin}
         soundEnabled={soundEnabled}
         onToggleSound={handleToggleSound}
-        onReturnToLobby={() => { setActiveTab('rooms'); setGameState('LOBBY'); }}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        onReturnToLobby={() => {
+          setActiveTab('rooms');
+          setGameState('TITLE');
+        }}
+        onSelectCategory={(cat) => {
+          setActiveCategory(cat);
+          setActiveTab('rooms');
+          setGameState('LOBBY');
+        }}
+        activeCategory={activeCategory}
         activeView={gameState}
       />
 
-      {gameState === 'LOBBY' && activeTab === 'rooms' && (
-        <RoomsHub
-          credits={credits}
-          onUpdateCredits={handleUpdateCredits}
-          onStartGame={handleStartGame}
-          onOpenCashExchange={() => setIsCashOpen(true)}
-          onOpenTournaments={() => setIsTournamentOpen(true)}
+      {welcomeToast && (
+        <div className="fixed bottom-4 right-4 z-[130] px-4 py-3 rounded-2xl bg-emerald-700 text-white border border-amber-300/60 shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-3">
+          <Gift className="w-4 h-4 text-amber-300 shrink-0" />
+          <span>{welcomeToast}</span>
+          <button type="button" onClick={() => setWelcomeToast(null)} className="ml-2 font-black">
+            ×
+          </button>
+        </div>
+      )}
+
+      {gameState === 'TITLE' && activeTab === 'rooms' && (
+        <TitleScreen
+          profile={profile}
+          adminConfig={adminConfig}
+          isSuperAdmin={isSuperAdmin}
+          onSelectPool={() => {
+            setActiveCategory('pool_8ball');
+            setActiveTab('rooms');
+            setGameState('LOBBY');
+          }}
+          onQuickPlayPool={() => {
+            setActiveCategory('pool_8ball');
+            handleQuickMatch();
+          }}
+          onSelectSnooker={() => {
+            setActiveCategory('snooker');
+            setActiveTab('rooms');
+            setGameState('LOBBY');
+          }}
+          onQuickPlaySnooker={() => {
+            setActiveCategory('snooker');
+            handleStartSnooker({ mode: 'AI', aiDifficulty: 'pro' });
+          }}
+          onSelectLudo={() => {
+            setActiveCategory('ludo');
+            setActiveTab('rooms');
+            setGameState('LOBBY');
+          }}
+          onQuickPlayLudo={() => {
+            setActiveCategory('ludo');
+            handleStartLudo({
+              ...DEFAULT_FALLBACK_ROOM,
+              id: 'ludo_free',
+              name: 'Pastel Lounge Free Room',
+              gameCategory: 'ludo',
+              ludoMode: 'classic',
+              fee: 0,
+              prize: 10,
+            });
+          }}
+          onOpenSnookerRules={() => setIsSnookerModalOpen(true)}
+          onOpenShop={() => setIsShopOpen(true)}
+          onOpenLocker={() => {
+            setCustomizerTab('tables');
+            setIsCustomizerOpen(true);
+          }}
+          onOpenTournaments={() => setIsTournamentsOpen(true)}
           onOpenLeaderboard={() => setIsLeaderboardOpen(true)}
-          onOpenDailyReward={() => setIsDailyRewardOpen(true)}
-          onOpenReferral={() => setIsReferralOpen(true)}
-          onOpenVipPass={() => setIsVipPassOpen(true)}
-          onOpenChallenges={() => setIsChallengesOpen(true)}
         />
       )}
 
-      {gameState === 'LOBBY' && activeTab === 'feed' && (
-        <CommunityFeed />
+      {gameState === 'LOBBY' && activeTab === 'rooms' && (
+        <RoomsHub
+          profile={profile}
+          adminConfig={adminConfig}
+          tableConfig={tableConfig}
+          isSuperAdmin={isSuperAdmin}
+          activeCategory={activeCategory}
+          onCategoryChange={setActiveCategory}
+          onBackToTitle={() => setGameState('TITLE')}
+          onQuickMatch={handleQuickMatch}
+          onPracticeTable={handlePracticeTable}
+          onLocal2P={handleLocal2P}
+          onStartSnooker={handleStartSnooker}
+          onStartLudo={handleStartLudo}
+          onOpenSnookerRules={() => setIsSnookerModalOpen(true)}
+          onUpdateCoins={(delta) => updateCoins(profile.coins + delta)}
+          onStartRoom={handleStartRoom}
+          onOpenLocker={(tab) => {
+            setCustomizerTab(tab || 'tables');
+            setIsCustomizerOpen(true);
+          }}
+          onOpenDailyReward={() => setIsDailyRewardOpen(true)}
+          onOpenChallenges={() => setIsChallengesOpen(true)}
+          onOpenShop={() => setIsShopOpen(true)}
+          onOpenTournaments={() => setIsTournamentsOpen(true)}
+          onOpenLeaderboard={() => setIsLeaderboardOpen(true)}
+          onOpenAuthModal={() => setIsAuthModalOpen(true)}
+        />
       )}
 
-      {gameState === 'PLAYING' && (
+      {gameState === 'LOBBY' && activeTab === 'feed' && <CommunityFeed />}
+
+      {gameState === 'PLAYING' && activeRoom.gameCategory === 'ludo' && (
+        <LudoEngine
+          key={matchKey}
+          mode={gameMode}
+          ludoMode={activeRoom.ludoMode || 'classic'}
+          boardTheme={tableConfig.ludoBoard || 'modern_pastel'}
+          diceSkin={tableConfig.diceSkin || 'royal_obsidian_gold'}
+          pieceTheme={tableConfig.ludoPiece || 'knight'}
+          aiDifficulty={activeRoom.aiDifficulty}
+          roomId={activeRoom.id}
+          roomName={activeRoom.name}
+          playerDisplayName={profile.displayName}
+          prizePool={activeRoom.prize}
+          winBonusCoins={adminConfig.winBonusCoins}
+          xpMultiplier={adminConfig.xpMultiplier}
+          winStreak={profile.winStreak}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+          onChangePieceTheme={(ludoPiece) => handleUpdateTableConfig({ ludoPiece })}
+          onChangeBoardTheme={(ludoBoard) => handleUpdateTableConfig({ ludoBoard })}
+          onChangeDiceSkin={(diceSkin) => handleUpdateTableConfig({ diceSkin })}
+          onReturnToLobby={() => setGameState('LOBBY')}
+          onGameOver={handleGameOver}
+        />
+      )}
+
+      {gameState === 'PLAYING' && activeRoom.gameCategory !== 'ludo' && (
         <Pool2DEngine
+          key={matchKey}
+          gameCategory={activeRoom.gameCategory || 'pool_8ball'}
           mode={gameMode}
           config={tableConfig}
-          selectedArena={selectedArena}
-          onUpdateConfig={(cfg) => setTableConfig(prev => ({ ...prev, ...cfg }))}
+          selectedArena={activeRoom.arenaId}
+          initialDifficulty={activeRoom.aiDifficulty}
+          autoStart={true}
+          roomId={activeRoom.id}
+          roomName={activeRoom.name}
+          playerDisplayName={profile.displayName}
+          defaultAimAssist={adminConfig.defaultAimAssist}
+          xpMultiplier={adminConfig.xpMultiplier}
+          winBonusCoins={adminConfig.winBonusCoins}
+          prizePool={activeRoom.prize}
+          winStreak={profile.winStreak}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
           onReturnToLobby={() => setGameState('LOBBY')}
           onGameOver={handleGameOver}
           selectedTrick={selectedTrick}
         />
       )}
 
+      {isAuthModalOpen && (
+        <LoginScreen
+          currentEmail={loggedInEmail}
+          onLogin={handleLogin}
+          onContinueAsGuest={handleContinueAsGuest}
+          onClose={() => setIsAuthModalOpen(false)}
+        />
+      )}
+
+      {isSnookerModalOpen && (
+        <SnookerModal
+          onClose={() => setIsSnookerModalOpen(false)}
+          onPlaySnooker={() => handleStartSnooker({ mode: 'AI', aiDifficulty: 'pro' })}
+        />
+      )}
+
       {isCustomizerOpen && (
         <TableCustomizer
           config={tableConfig}
-          onUpdateConfig={(cfg) => setTableConfig(prev => ({ ...prev, ...cfg }))}
+          unlockedTables={profile.unlockedTables}
+          unlockedCues={profile.unlockedCues}
+          unlockedBallSets={profile.unlockedBallSets}
+          unlockedLudoBoards={profile.unlockedLudoBoards}
+          unlockedDiceSkins={profile.unlockedDiceSkins}
+          featuredTables={adminConfig.featuredTables}
+          featuredCues={adminConfig.featuredCues}
+          featuredLudoBoards={adminConfig.featuredLudoBoards}
+          featuredDiceSkins={adminConfig.featuredDiceSkins}
+          initialTab={customizerTab}
+          onUpdateConfig={handleUpdateTableConfig}
           onClose={() => setIsCustomizerOpen(false)}
         />
       )}
 
-      {isTrickSelectorOpen && (
-        <TrickShotSelector
-          onSelectTrick={handleSelectTrick}
-          onClose={() => setIsTrickSelectorOpen(false)}
-        />
+      {isLeaderboardOpen && (
+        <LeaderboardModal profile={profile} onClose={() => setIsLeaderboardOpen(false)} />
       )}
 
-      {isCashOpen && (
-        <CashExchangeModal
-          credits={credits}
-          onUpdateCredits={handleUpdateCredits}
-          onClose={() => setIsCashOpen(false)}
-        />
-      )}
-
-      {isTournamentOpen && (
+      {isTournamentsOpen && (
         <TournamentsModal
-          onClose={() => setIsTournamentOpen(false)}
-          onJoinTournament={() => {
-            if (credits < 5000) {
-              alert('Insufficient credits to register for the tournament. Claim free credits from your wallet first!');
-              return;
-            }
-            handleUpdateCredits(credits - 5000);
-            alert('Successfully registered for the Weekly Grand Championship! Match starts shortly.');
+          eventBannerText={adminConfig.eventBannerText}
+          onClose={() => setIsTournamentsOpen(false)}
+          onJoinTournament={(cat) => {
+            setActiveCategory(cat);
+            setActiveTab('rooms');
+            setGameState('LOBBY');
           }}
         />
       )}
 
-      {isLeaderboardOpen && (
-        <LeaderboardModal onClose={() => setIsLeaderboardOpen(false)} />
+      {isAudioMixerOpen && (
+        <AudioMixerPopover
+          onClose={() => setIsAudioMixerOpen(false)}
+          onAudioChange={(s) => setSoundEnabled(!s.muted)}
+        />
       )}
 
       {isShopOpen && (
         <ShopModal
-          credits={credits}
-          onUpdateCredits={handleUpdateCredits}
+          profile={profile}
+          tableConfig={tableConfig}
+          adminConfig={adminConfig}
+          isSuperAdmin={isSuperAdmin}
+          onUnlockAndEquip={handleUnlockAndEquip}
+          onSubmitCheckoutPlaceholder={handleSubmitCheckoutPlaceholder}
           onClose={() => setIsShopOpen(false)}
         />
       )}
 
       {isDailyRewardOpen && (
         <DailyRewardModal
-          credits={credits}
-          onUpdateCredits={handleUpdateCredits}
+          credits={profile.coins}
+          adminConfig={adminConfig}
+          onUpdateCredits={updateCoins}
           onClose={() => setIsDailyRewardOpen(false)}
-        />
-      )}
-
-      {isReferralOpen && (
-        <ReferralModal
-          credits={credits}
-          onUpdateCredits={handleUpdateCredits}
-          onClose={() => setIsReferralOpen(false)}
-        />
-      )}
-
-      {isVipPassOpen && (
-        <VipPassModal
-          credits={credits}
-          onUpdateCredits={handleUpdateCredits}
-          onClose={() => setIsVipPassOpen(false)}
         />
       )}
 
       {isChallengesOpen && (
         <ChallengesModal
-          credits={credits}
-          onUpdateCredits={handleUpdateCredits}
+          challenges={profile.challenges}
+          onClaimChallenge={handleClaimChallenge}
           onClose={() => setIsChallengesOpen(false)}
         />
-      )}
-
-      {isPreMatchOpen && pendingGameData && (
-        <PreMatchSetupModal
-          roomFee={pendingGameData.fee}
-          prizePool={pendingGameData.prize}
-          gameMode={pendingGameData.mode}
-          credits={credits}
-          onConfirmMatch={handleConfirmMatch}
-          onClose={() => setIsPreMatchOpen(false)}
-        />
-      )}
-
-      {isSnookerOpen && (
-        <SnookerModal onClose={() => setIsSnookerOpen(false)} />
       )}
 
       {isSuperAdminOpen && (
         <SuperAdminDashboard
           userEmail={loggedInEmail}
-          credits={credits}
-          onUpdateCredits={handleUpdateCredits}
-          onLogout={handleLogout}
+          profile={profile}
+          adminConfig={adminConfig}
+          onUpdateAdminConfig={handleUpdateAdminConfig}
+          onUpdateCoins={updateCoins}
           onClose={() => setIsSuperAdminOpen(false)}
         />
       )}
 
-      {gameState === 'ROUND_OVER' && gameOverData && (
+      {gameState === 'ROUND_OVER' && matchSummary && (
         <GameOverModal
-          title={gameOverData.title}
-          message={gameOverData.message}
+          summary={matchSummary}
+          totalXp={profile.xp}
+          hasNextTable={false}
           onRestart={() => {
+            if (!unlimitedAdmin && activeRoom.fee > 0 && profile.coins < activeRoom.fee) {
+              setGameState('LOBBY');
+              setMatchSummary(null);
+              return;
+            }
+            if (!unlimitedAdmin && activeRoom.fee > 0) {
+              updateCoins(profile.coins - activeRoom.fee);
+            }
+            setMatchKey((k) => k + 1);
             setGameState('PLAYING');
-            setGameOverData(null);
+            setMatchSummary(null);
           }}
+          onNextTable={() => setGameState('LOBBY')}
           onLobby={() => {
             setGameState('LOBBY');
-            setGameOverData(null);
+            setMatchSummary(null);
           }}
         />
       )}

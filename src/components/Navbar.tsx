@@ -1,21 +1,27 @@
 import React from 'react';
-import { Volume2, VolumeX, Settings, Trophy, ShieldAlert, MessageSquare, ShoppingBag, Disc, ShieldCheck } from 'lucide-react';
-import { soundSystem } from '../utils/audio';
+import { Volume2, VolumeX, ShoppingBag, ShieldCheck, UserCheck, Sun, Moon, Sliders } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
+import { GameCategory } from '../types';
 
 interface NavbarProps {
   onOpenCustomizer: () => void;
   onOpenStats: () => void;
   onOpenFeed: () => void;
   onOpenShop: () => void;
-  onOpenSnooker: () => void;
+  onOpenTournaments: () => void;
+  onOpenAudioMixer: () => void;
   onOpenAdmin: () => void;
-  onLogout: () => void;
-  loggedInEmail: string;
+  onOpenAccount: () => void;
+  loggedInEmail: string | null;
+  displayName: string;
   isSuperAdmin: boolean;
   soundEnabled: boolean;
   onToggleSound: () => void;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
   onReturnToLobby: () => void;
+  onSelectCategory?: (cat: GameCategory) => void;
+  activeCategory?: GameCategory;
   activeView: string;
 }
 
@@ -24,96 +30,180 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenStats,
   onOpenFeed,
   onOpenShop,
-  onOpenSnooker,
+  onOpenTournaments,
+  onOpenAudioMixer,
   onOpenAdmin,
-  onLogout,
+  onOpenAccount,
   loggedInEmail,
+  displayName,
   isSuperAdmin,
   soundEnabled,
   onToggleSound,
+  theme,
+  onToggleTheme,
   onReturnToLobby,
+  onSelectCategory,
+  activeCategory = 'pool_8ball',
   activeView,
 }) => {
   return (
-    <header className="flex items-center justify-between gap-8 px-8 py-5 border-b border-emerald-200 bg-white/95 backdrop-blur-md text-[#1F1A17] select-none z-50">
-      {/* Zone 1: Single text element wordmark */}
-      <div 
+    <header className="flex items-center justify-between gap-3 sm:gap-6 px-3 sm:px-6 py-3 border-b border-red-200 dark:border-[#3A2D28] bg-white/95 dark:bg-[#171210]/95 backdrop-blur-md text-[#1F1A17] dark:text-[#F5EFE6] select-none z-50 transition-colors duration-200">
+      <button
+        type="button"
         onClick={onReturnToLobby}
-        className="text-lg font-serif tracking-widest text-red-600 cursor-pointer whitespace-nowrap shrink-0 hover:text-red-700 transition-colors font-bold flex items-center gap-2"
+        className="text-base sm:text-lg font-serif tracking-widest text-[#9E1B24] dark:text-[#F0525B] cursor-pointer whitespace-nowrap shrink-0 hover:opacity-85 transition-opacity font-bold"
       >
-        <span>POOL</span>
-        <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 font-mono font-semibold">Red & Green Elite</span>
-      </div>
+        CUE &amp; CROWN HUB
+      </button>
 
-      {/* Zone 2: 4-5 clean single-line text navigation links */}
-      <nav className="hidden lg:flex items-center gap-6 text-xs tracking-wider uppercase font-medium text-neutral-600">
-        <button 
-          onClick={onReturnToLobby} 
-          className={`hover:text-emerald-700 transition-colors whitespace-nowrap shrink-0 ${activeView === 'lobby' ? 'text-emerald-700 font-semibold' : ''}`}
+      <nav className="hidden xl:flex items-center gap-4 text-xs tracking-wider uppercase font-medium text-neutral-600 dark:text-[#C4B5A7]">
+        <button
+          type="button"
+          onClick={() => {
+            onSelectCategory?.('pool_8ball');
+          }}
+          className={`hover:text-[#9E1B24] dark:hover:text-[#F0525B] transition-colors whitespace-nowrap shrink-0 ${
+            activeView === 'LOBBY' && activeCategory === 'pool_8ball'
+              ? 'text-[#9E1B24] dark:text-[#F0525B] font-semibold'
+              : ''
+          }`}
         >
-          Rooms Hub
+          8-Ball Pool
         </button>
-        <button 
-          onClick={onOpenFeed} 
-          className="hover:text-emerald-700 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
+        <button
+          type="button"
+          onClick={() => {
+            onSelectCategory?.('snooker');
+          }}
+          className={`hover:text-[#9E1B24] dark:hover:text-[#F0525B] transition-colors whitespace-nowrap shrink-0 ${
+            activeView === 'LOBBY' && activeCategory === 'snooker'
+              ? 'text-[#9E1B24] dark:text-[#F0525B] font-semibold'
+              : ''
+          }`}
         >
-          <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
-          <span>Community Feed</span>
+          Full Snooker
         </button>
-        <button 
-          onClick={onOpenShop} 
-          className="hover:text-emerald-700 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
+        <button
+          type="button"
+          onClick={() => {
+            onSelectCategory?.('ludo');
+          }}
+          className={`hover:text-[#9E1B24] dark:hover:text-[#F0525B] transition-colors whitespace-nowrap shrink-0 ${
+            activeView === 'LOBBY' && activeCategory === 'ludo'
+              ? 'text-[#9E1B24] dark:text-[#F0525B] font-semibold'
+              : ''
+          }`}
         >
-          <ShoppingBag className="w-3.5 h-3.5 text-emerald-600" />
-          <span>Instant Shop</span>
+          Luxury Ludo
         </button>
-        <button 
-          onClick={onOpenSnooker} 
-          className="hover:text-emerald-700 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
+        <button
+          type="button"
+          onClick={onOpenShop}
+          className="hover:text-[#9E1B24] dark:hover:text-[#F0525B] transition-colors whitespace-nowrap shrink-0 flex items-center gap-1"
         >
-          <Disc className="w-3.5 h-3.5 text-amber-600" />
-          <span>Snooker (Soon)</span>
+          <ShoppingBag className="w-3.5 h-3.5 text-[#9E1B24] dark:text-[#F0525B]" />
+          <span>Credit Shop</span>
         </button>
-        <button 
-          onClick={onOpenStats} 
-          className="hover:text-emerald-700 transition-colors whitespace-nowrap shrink-0"
+        <button
+          type="button"
+          onClick={onOpenTournaments}
+          className="hover:text-[#9E1B24] dark:hover:text-[#F0525B] transition-colors whitespace-nowrap shrink-0"
         >
-          Leaderboard
+          Events
         </button>
-        <button 
-          onClick={onOpenAdmin} 
-          className="text-red-600 hover:text-red-700 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1 font-bold"
+        <button
+          type="button"
+          onClick={onOpenStats}
+          className="hover:text-[#9E1B24] dark:hover:text-[#F0525B] transition-colors whitespace-nowrap shrink-0"
+        >
+          Rankings
+        </button>
+        <button
+          type="button"
+          onClick={onOpenFeed}
+          className="hover:text-[#9E1B24] dark:hover:text-[#F0525B] transition-colors whitespace-nowrap shrink-0"
+        >
+          Club Feed
+        </button>
+        <button
+          type="button"
+          onClick={onOpenAdmin}
+          className={`hover:text-[#9E1B24] dark:hover:text-[#F0525B] transition-colors whitespace-nowrap shrink-0 flex items-center gap-1 ${
+            isSuperAdmin ? 'text-[#9E1B24] dark:text-[#F0525B] font-bold' : ''
+          }`}
         >
           <ShieldCheck className="w-3.5 h-3.5" />
-          <span>Super Admin</span>
+          <span>Admin</span>
         </button>
       </nav>
 
-      {/* Zone 3: 1 primary action */}
-      <div className="flex items-center gap-3 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <PWAInstallButton />
 
         <button
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={theme === 'light' ? 'Switch to Dark Theme' : 'Switch to Light Theme'}
+          title={theme === 'light' ? 'Switch to Dark Theme' : 'Switch to Light Theme'}
+          className="btn-emboss-surface btn-emboss-sm px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 text-xs font-bold whitespace-nowrap"
+        >
+          {theme === 'light' ? (
+            <>
+              <Moon className="w-3.5 h-3.5 text-[#9E1B24]" />
+              <span className="hidden sm:inline">Dark</span>
+            </>
+          ) : (
+            <>
+              <Sun className="w-3.5 h-3.5 text-amber-400" />
+              <span className="hidden sm:inline">Light</span>
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
           onClick={onToggleSound}
           aria-label="Toggle Sound"
-          className="p-2 rounded-full border border-emerald-200 bg-[#F0FDF4] hover:bg-emerald-100 text-neutral-700 transition-colors"
+          className="btn-emboss-surface btn-emboss-sm p-2 rounded-xl text-[#9E1B24] dark:text-[#F0525B]"
         >
-          {soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-700" /> : <VolumeX className="w-4 h-4 text-neutral-400" />}
+          {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-neutral-400" />}
         </button>
 
         <button
-          onClick={onLogout}
-          title={`Logged in as ${loggedInEmail}. Click to logout.`}
-          className="text-xs text-neutral-700 hover:text-red-600 font-medium px-3 py-1.5 rounded-lg border border-emerald-200 bg-[#F0FDF4] transition-colors whitespace-nowrap"
+          type="button"
+          onClick={onOpenAudioMixer}
+          aria-label="Audio Studio Mixer"
+          title="Audio Studio Mixer"
+          className="hidden sm:inline-flex btn-emboss-surface btn-emboss-sm p-2 rounded-xl text-[#9E1B24] dark:text-[#F0525B]"
         >
-          {loggedInEmail.split('@')[0]} {isSuperAdmin && '(Admin)'} / Logout
+          <Sliders className="w-3.5 h-3.5" />
         </button>
 
         <button
+          type="button"
+          onClick={onOpenAdmin}
+          aria-label="Admin Settings"
+          className="xl:hidden btn-emboss-surface btn-emboss-sm p-2 rounded-xl text-[#9E1B24] dark:text-[#F0525B]"
+        >
+          <ShieldCheck className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenAccount}
+          title={loggedInEmail ? `Signed in as ${loggedInEmail}` : 'Sign in for +20 Welcome Credits'}
+          className="btn-emboss-surface btn-emboss-sm text-xs font-bold px-2.5 sm:px-3 py-1.5 rounded-xl whitespace-nowrap flex items-center gap-1.5"
+        >
+          <UserCheck className="w-3.5 h-3.5 text-[#9E1B24] dark:text-[#F0525B]" />
+          <span className="max-w-[80px] sm:max-w-[100px] truncate">{loggedInEmail ? displayName : 'Sign In'}</span>
+        </button>
+
+        <button
+          type="button"
           onClick={onOpenCustomizer}
-          className="px-4 py-2 text-xs font-medium tracking-wider uppercase text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors whitespace-nowrap shrink-0 shadow-md shadow-emerald-900/10"
+          className="btn-emboss-crimson btn-emboss-sm px-3 sm:px-3.5 py-1.5 text-xs font-bold tracking-wider uppercase rounded-xl whitespace-nowrap shrink-0"
         >
-          Table Setup
+          Locker
         </button>
       </div>
     </header>

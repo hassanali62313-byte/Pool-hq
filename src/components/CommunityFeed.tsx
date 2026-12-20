@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Heart, MessageCircle, Share2, Video, Image, Trash2, ShieldCheck, CheckCircle2, Send, Flame, Sparkles } from 'lucide-react';
+import { Heart, MessageCircle, Trash2, ShieldCheck, CheckCircle2, Send, Trophy } from 'lucide-react';
 
 interface Post {
   id: string;
@@ -7,210 +7,175 @@ interface Post {
   avatar: string;
   verifiedTier: 0 | 1 | 2;
   content: string;
-  mediaUrl?: string;
-  mediaType?: 'image' | 'video';
   likes: number;
   comments: { id: string; author: string; text: string }[];
   isAnnouncement?: boolean;
-  isSponsored?: boolean;
 }
 
 export const CommunityFeed: React.FC = () => {
-  const [isAdmin] = useState<boolean>(true); // Admin has exclusive authority to delete any post/account
+  const [isAdmin] = useState<boolean>(true);
   const [posts, setPosts] = useState<Post[]>([
     {
       id: '1',
-      author: 'Admin Announcement',
+      author: 'Tournament Stewards',
       avatar: '👑',
       verifiedTier: 2,
-      content: 'Welcome to the Ultimate Billiards Social Lounge! Check out our new Ultra Exclusive high-roller room and weekly grand championship tournaments with 100,000 Cr prize pools.',
+      content:
+        'Welcome to the Cue & Crown Skill Tournament Lounge! Explore our 3-tier Free, Standard Credit (10–30 Cr), and Tournament Pass brackets across 8-Ball Pool, Full Snooker, and Luxury Ludo.',
       isAnnouncement: true,
       likes: 342,
-      comments: [
-        { id: 'c1', author: 'Alex Vance', text: 'Amazing update! Ready for the tournament.' }
-      ]
+      comments: [{ id: 'c1', author: 'Alex Vance', text: 'Loving the new Modern Pastel Ludo board and Snooker frame rules!' }],
     },
     {
       id: '2',
-      author: 'CueMaster Pro (Sponsored)',
-      avatar: '🎱',
+      author: 'Amina Al-Mansoor',
+      avatar: '🎯',
       verifiedTier: 2,
-      content: 'Upgrade your game today with our Legendary Carbon-Fiber Cue stick in the Instant Shop! 20% off for Tier 2 Verified Players.',
-      mediaUrl: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=800&auto=format&fit=crop&q=60',
-      mediaType: 'image',
-      isSponsored: true,
+      content:
+        'Pulled off a double capture in Turbo Ludo using the Obsidian & Gold dice! Anyone queuing for the 30 Credit Standard Room?',
       likes: 189,
-      comments: []
+      comments: [],
     },
     {
       id: '3',
-      author: 'Elena Sterling',
-      avatar: '⭐',
-      verifiedTier: 1,
-      content: 'Hit an incredible 3-rail bank shot in the Mid-Tier Pro Lounge! Check out this highlight clip.',
-      mediaType: 'video',
-      mediaUrl: 'https://assets.mixkit.co/videos/preview/mixkit-playing-pool-game-in-a-bar-41682-large.mp4',
-      likes: 512,
-      comments: [
-        { id: 'c2', author: 'Hassan Ali', text: 'Pure mastery!' }
-      ]
-    }
+      author: 'Hassan Ali',
+      avatar: '🏆',
+      verifiedTier: 2,
+      content:
+        'Just compiled a 64-break on the Crucible Emerald Snooker table with the Dragon Inlay cue. Drop your best break below!',
+      likes: 274,
+      comments: [{ id: 'c2', author: 'Kenji Takahashi', text: 'Clean positional play!' }],
+    },
   ]);
 
   const [newPostText, setNewPostText] = useState('');
   const [newCommentText, setNewCommentText] = useState<{ [postId: string]: string }>({});
 
-  const handleCreatePost = (mediaType?: 'image' | 'video', mediaUrl?: string) => {
-    if (!newPostText.trim() && !mediaUrl) return;
+  const handleCreatePost = () => {
+    if (!newPostText.trim()) return;
     const post: Post = {
       id: Date.now().toString(),
-      author: 'You (VIP Shark)',
-      avatar: '🦈',
-      verifiedTier: 2,
-      content: newPostText,
-      mediaType,
-      mediaUrl,
+      author: 'Club Competitor',
+      avatar: '🏆',
+      verifiedTier: 1,
+      content: newPostText.trim(),
       likes: 0,
-      comments: []
+      comments: [],
     };
     setPosts([post, ...posts]);
     setNewPostText('');
   };
 
   const handleDeletePost = (id: string) => {
-    if (!isAdmin) {
-      alert('Only admin has exclusive authority to remove posts.');
-      return;
-    }
-    if (confirm('Admin action: Are you sure you want to remove this post?')) {
-      setPosts(posts.filter(p => p.id !== id));
-    }
+    if (!isAdmin) return;
+    setPosts(posts.filter((p) => p.id !== id));
   };
 
   const handleLike = (id: string) => {
-    setPosts(posts.map(p => p.id === id ? { ...p, likes: p.likes + 1 } : p));
+    setPosts(posts.map((p) => (p.id === id ? { ...p, likes: p.likes + 1 } : p)));
   };
 
   const handleAddComment = (postId: string) => {
     const text = newCommentText[postId];
     if (!text || !text.trim()) return;
-    setPosts(posts.map(p => {
-      if (p.id === postId) {
-        return {
-          ...p,
-          comments: [...p.comments, { id: Date.now().toString(), author: 'You', text }]
-        };
-      }
-      return p;
-    }));
+    setPosts(
+      posts.map((p) => {
+        if (p.id === postId) {
+          return {
+            ...p,
+            comments: [...p.comments, { id: Date.now().toString(), author: 'You', text: text.trim() }],
+          };
+        }
+        return p;
+      })
+    );
     setNewCommentText({ ...newCommentText, [postId]: '' });
   };
 
   return (
-    <div className="max-w-3xl mx-auto p-4 md:p-8 space-y-6 select-none pb-20">
-      {/* Create Post Card */}
-      <div className="p-6 rounded-3xl border border-neutral-200 bg-white shadow-xl space-y-4">
+    <div className="max-w-3xl mx-auto p-4 md:p-8 space-y-6 select-none pb-20 text-[#1F1A17] dark:text-[#F5EFE6]">
+      <div className="p-6 rounded-3xl border border-red-200 dark:border-[#3A2D28] bg-white dark:bg-[#191412] shadow-xl space-y-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-[#9E1B24]/10 flex items-center justify-center text-[#9E1B24] font-bold">
-            🦈
+          <div className="w-10 h-10 rounded-full bg-[#9E1B24]/10 dark:bg-[#9E1B24]/25 flex items-center justify-center text-[#9E1B24]">
+            <Trophy className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-serif font-bold text-[#1F1A17] flex items-center gap-1.5">
-              <span>Share with Billiards Community</span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-800 text-[10px] font-mono">Tier 2 Verified</span>
+            <h3 className="text-sm font-serif font-bold flex items-center gap-1.5">
+              <span>Club Highlights &amp; Tournament Feed</span>
             </h3>
-            <p className="text-[11px] text-neutral-500">Post highlights, announcements, or short clips (&lt;53s)</p>
+            <p className="text-[11px] text-neutral-500 dark:text-[#B8A89A]">
+              Share Pool breaks, Snooker centuries, and Ludo victories with the club.
+            </p>
           </div>
         </div>
 
         <textarea
           value={newPostText}
           onChange={(e) => setNewPostText(e.target.value)}
-          placeholder="What's your winning strategy today? Mention friends with @..."
+          placeholder="Share a break highlight or match challenge..."
           rows={3}
-          className="w-full p-4 rounded-2xl border border-neutral-200 bg-[#FAF6F0] text-[#1F1A17] text-sm focus:outline-none focus:border-[#9E1B24] resize-none"
+          className="w-full p-4 rounded-2xl border border-red-200 dark:border-[#4A3A34] bg-[#FAF6F0] dark:bg-[#0F0C0B] text-[#1F1A17] dark:text-[#F5EFE6] text-sm focus:outline-none focus:border-[#9E1B24] resize-none"
         />
 
-        <div className="flex items-center justify-between pt-2">
-          <div className="flex items-center gap-3 text-xs text-neutral-500">
-            <button
-              onClick={() => handleCreatePost('image', 'https://images.unsplash.com/photo-1543791187-a828695015b5?w=800&auto=format&fit=crop&q=60')}
-              className="flex items-center gap-1.5 hover:text-[#9E1B24] transition-colors"
-            >
-              <Image className="w-4 h-4" />
-              <span>Add Photo</span>
-            </button>
-            <button
-              onClick={() => handleCreatePost('video', 'https://assets.mixkit.co/videos/preview/mixkit-playing-pool-game-in-a-bar-41682-large.mp4')}
-              className="flex items-center gap-1.5 hover:text-[#9E1B24] transition-colors"
-            >
-              <Video className="w-4 h-4" />
-              <span>Add Video (&lt;53s)</span>
-            </button>
-          </div>
-
+        <div className="flex justify-end">
           <button
-            onClick={() => handleCreatePost()}
-            className="px-6 py-2.5 bg-[#9E1B24] text-white text-xs font-semibold rounded-xl hover:bg-[#831818] transition-all shadow-md flex items-center gap-2"
+            type="button"
+            onClick={handleCreatePost}
+            className="btn-emboss-crimson btn-emboss-sm px-5 py-2 text-xs font-bold rounded-xl flex items-center gap-2"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>Publish Post</span>
+            <span>Publish Highlight</span>
           </button>
         </div>
       </div>
 
-      {/* Feed Stream */}
-      <div className="space-y-6">
+      <div className="space-y-4">
         {posts.map((post) => (
-          <div key={post.id} className={`p-6 rounded-3xl border bg-white shadow-lg space-y-4 ${post.isAnnouncement ? 'border-amber-500/40 bg-amber-500/5' : post.isSponsored ? 'border-blue-500/40 bg-blue-500/5' : 'border-neutral-200'}`}>
+          <div
+            key={post.id}
+            className={`p-5 sm:p-6 rounded-3xl border bg-white dark:bg-[#191412] shadow-lg space-y-4 ${
+              post.isAnnouncement ? 'border-amber-500/40' : 'border-red-200/80 dark:border-[#3A2D28]'
+            }`}
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[#FAF6F0] border border-neutral-200 flex items-center justify-center text-lg">
+                <div className="w-10 h-10 rounded-full bg-[#FAF6F0] dark:bg-[#0F0C0B] border border-red-200 dark:border-[#3A2D28] flex items-center justify-center text-lg">
                   {post.avatar}
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-serif font-bold text-[#1F1A17]">{post.author}</span>
-                    {post.verifiedTier === 1 && <span title="Verified Tier 1"><CheckCircle2 className="w-4 h-4 text-blue-600 fill-blue-600/10" /></span>}
-                    {post.verifiedTier === 2 && <span title="Verified Tier 2 (Elite Perks)"><ShieldCheck className="w-4 h-4 text-amber-600 fill-amber-600/10" /></span>}
-                    {post.isAnnouncement && <span className="px-2 py-0.5 rounded-full bg-amber-500 text-neutral-950 text-[10px] font-mono font-bold">Announcement</span>}
-                    {post.isSponsored && <span className="px-2 py-0.5 rounded-full bg-blue-500 text-white text-[10px] font-mono font-bold">Sponsored</span>}
+                    <span className="text-sm font-serif font-bold">{post.author}</span>
+                    {post.verifiedTier === 1 && <CheckCircle2 className="w-4 h-4 text-blue-600" />}
+                    {post.verifiedTier === 2 && <ShieldCheck className="w-4 h-4 text-amber-500" />}
+                    {post.isAnnouncement && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-500 text-neutral-950 text-[10px] font-mono font-bold">
+                        Announcement
+                      </span>
+                    )}
                   </div>
-                  <span className="text-[10px] text-neutral-400">Just now</span>
+                  <span className="text-[10px] text-neutral-400 dark:text-[#9A8B7E]">Club Member</span>
                 </div>
               </div>
 
               {isAdmin && (
                 <button
+                  type="button"
                   onClick={() => handleDeletePost(post.id)}
-                  className="p-2 rounded-xl text-red-500 hover:bg-red-50 transition-colors"
-                  title="Admin Authority: Remove Post"
+                  className="btn-emboss-surface btn-emboss-sm p-2 rounded-xl text-red-500"
+                  title="Remove Post"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
               )}
             </div>
 
-            <p className="text-xs md:text-sm text-neutral-800 leading-relaxed">{post.content}</p>
+            <p className="text-xs md:text-sm text-neutral-800 dark:text-[#E8DFD4] leading-relaxed">{post.content}</p>
 
-            {post.mediaType === 'image' && post.mediaUrl && (
-              <div className="rounded-2xl overflow-hidden border border-neutral-200 max-h-96 bg-neutral-950 flex items-center justify-center">
-                <img src={post.mediaUrl} alt="Post media" className="w-full h-full object-cover" />
-              </div>
-            )}
-
-            {post.mediaType === 'video' && post.mediaUrl && (
-              <div className="rounded-2xl overflow-hidden border border-neutral-200 bg-neutral-950 aspect-video flex items-center justify-center relative">
-                <video src={post.mediaUrl} controls autoPlay muted loop className="w-full h-full object-cover" />
-                <span className="absolute bottom-3 left-3 px-2 py-1 rounded bg-black/70 text-white text-[10px] font-mono">Short Clip (&lt;53s)</span>
-              </div>
-            )}
-
-            {/* Interaction bar */}
-            <div className="pt-3 border-t border-neutral-100 flex items-center justify-between text-xs text-neutral-600">
+            <div className="pt-3 border-t border-red-100 dark:border-[#2C221E] flex items-center justify-between text-xs text-neutral-600 dark:text-[#C4B5A7]">
               <button
+                type="button"
                 onClick={() => handleLike(post.id)}
-                className="flex items-center gap-1.5 hover:text-[#9E1B24] transition-colors"
+                className="btn-emboss-surface btn-emboss-sm px-3 py-1.5 rounded-xl flex items-center gap-1.5 font-semibold"
               >
                 <Heart className="w-4 h-4 text-red-500 fill-red-500/20" />
                 <span>{post.likes} Likes</span>
@@ -221,29 +186,32 @@ export const CommunityFeed: React.FC = () => {
               </div>
             </div>
 
-            {/* Comments list */}
             {post.comments.length > 0 && (
-              <div className="space-y-2 pt-2 border-t border-neutral-50">
+              <div className="space-y-2 pt-2 border-t border-red-50 dark:border-[#2C221E]">
                 {post.comments.map((c) => (
-                  <div key={c.id} className="p-3 rounded-xl bg-[#FAF6F0] border border-neutral-200 text-xs">
-                    <strong className="text-[#1F1A17] font-serif">{c.author}:</strong> <span className="text-neutral-700">{c.text}</span>
+                  <div
+                    key={c.id}
+                    className="p-3 rounded-xl bg-[#FAF6F0] dark:bg-[#0F0C0B] border border-red-100 dark:border-[#3A2D28] text-xs"
+                  >
+                    <strong className="font-serif">{c.author}:</strong>{' '}
+                    <span className="text-neutral-700 dark:text-[#D5C9BC]">{c.text}</span>
                   </div>
                 ))}
               </div>
             )}
 
-            {/* Add comment input */}
             <div className="flex items-center gap-2 pt-2">
               <input
                 type="text"
                 value={newCommentText[post.id] || ''}
                 onChange={(e) => setNewCommentText({ ...newCommentText, [post.id]: e.target.value })}
-                placeholder="Write a comment or mention @friend..."
-                className="flex-1 px-3 py-2 rounded-xl border border-neutral-200 bg-[#FAF6F0] text-xs focus:outline-none focus:border-[#9E1B24]"
+                placeholder="Write a reply..."
+                className="flex-1 px-3 py-2 rounded-xl border border-red-200 dark:border-[#4A3A34] bg-[#FAF6F0] dark:bg-[#0F0C0B] text-[#1F1A17] dark:text-[#F5EFE6] text-xs focus:outline-none focus:border-[#9E1B24]"
               />
               <button
+                type="button"
                 onClick={() => handleAddComment(post.id)}
-                className="px-4 py-2 bg-[#9E1B24] text-white text-xs rounded-xl font-semibold hover:bg-[#831818]"
+                className="btn-emboss-crimson btn-emboss-sm px-4 py-2 text-xs rounded-xl font-bold"
               >
                 Reply
               </button>

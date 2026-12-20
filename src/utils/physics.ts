@@ -1,8 +1,9 @@
-import { Ball, Pocket } from '../types';
+import { Ball, BallSetStyle, Pocket } from '../types';
 
 export const TABLE_WIDTH = 900;
 export const TABLE_HEIGHT = 450;
 export const RAIL_SIZE = 45;
+export const BALL_RADIUS = 12;
 
 export const POCKETS: Pocket[] = [
   { x: RAIL_SIZE, y: RAIL_SIZE, radius: 22 },
@@ -16,25 +17,57 @@ export const POCKETS: Pocket[] = [
 export const BALL_COLORS: { [key: number]: string } = {
   0: '#F8FAFC', // Cue
   1: '#EAB308', // Yellow (solid)
-  2: '#3B82F6', // Blue (solid)
-  3: '#EF4444', // Red (solid)
-  4: '#A855F7', // Purple (solid)
-  5: '#F97316', // Orange (solid)
-  6: '#22C55E', // Green (solid)
-  7: '#991B1B', // Maroon (solid)
+  2: '#2563EB', // Blue (solid)
+  3: '#DC2626', // Red (solid)
+  4: '#7C3AED', // Purple (solid)
+  5: '#EA580C', // Orange (solid)
+  6: '#16A34A', // Green (solid)
+  7: '#881337', // Maroon (solid)
   8: '#0F172A', // Black (8-ball)
   9: '#EAB308', // Yellow stripe
-  10: '#3B82F6', // Blue stripe
-  11: '#EF4444', // Red stripe
-  12: '#A855F7', // Purple stripe
-  13: '#F97316', // Orange stripe
-  14: '#22C55E', // Green stripe
-  15: '#991B1B', // Maroon stripe
+  10: '#2563EB', // Blue stripe
+  11: '#DC2626', // Red stripe
+  12: '#7C3AED', // Purple stripe
+  13: '#EA580C', // Orange stripe
+  14: '#16A34A', // Green stripe
+  15: '#881337', // Maroon stripe
 };
 
-export function createInitialRack(): Ball[] {
+export const VIBRANT_BALL_COLORS: { [key: number]: string } = {
+  0: '#FFFFFF',
+  1: '#FACC15',
+  2: '#38BDF8',
+  3: '#FB7185',
+  4: '#C084FC',
+  5: '#FB923C',
+  6: '#4ADE80',
+  7: '#F43F5E',
+  8: '#18181B',
+  9: '#FACC15',
+  10: '#38BDF8',
+  11: '#FB7185',
+  12: '#C084FC',
+  13: '#FB923C',
+  14: '#4ADE80',
+  15: '#F43F5E',
+};
+
+export function getBallColor(num: number, ballSet: BallSetStyle = 'classic'): string {
+  if (num === 0) return ballSet === 'ivory' ? '#FDF6E3' : '#F8FAFC';
+  if (num >= 101 && num <= 115) return '#D61F26'; // 15 Snooker Reds (1)
+  if (num === 20) return '#FACC15'; // Snooker Yellow (2)
+  if (num === 21) return '#16A34A'; // Snooker Green (3)
+  if (num === 22) return '#A16207'; // Snooker Brown (4)
+  if (num === 23) return '#2563EB'; // Snooker Blue (5)
+  if (num === 24) return '#F472B6'; // Snooker Pink (6)
+  if (num === 25) return '#111827'; // Snooker Black (7)
+  if (ballSet === 'vibrant') return VIBRANT_BALL_COLORS[num] || BALL_COLORS[num];
+  return BALL_COLORS[num] || '#9E1B24';
+}
+
+export function createInitialRack(ballSet: BallSetStyle = 'classic'): Ball[] {
   const balls: Ball[] = [];
-  const radius = 12;
+  const radius = BALL_RADIUS;
   const startX = TABLE_WIDTH * 0.70;
   const startY = TABLE_HEIGHT / 2;
   const rowSpacing = radius * Math.sqrt(3);
@@ -48,34 +81,30 @@ export function createInitialRack(): Ball[] {
     vx: 0,
     vy: 0,
     radius,
-    color: BALL_COLORS[0],
+    color: getBallColor(0, ballSet),
     type: 'cue',
     pocketed: false,
     spinX: 0,
     spinY: 0,
+    rotX: 0,
+    rotY: 0,
+    trail: [],
   });
 
-  // Rack configuration (standard 15 balls, 8-ball in center of row 3)
-  const rackOrder = [
-    1, 9, 2, 10,
-    3, 8, 4,
-    11, 5,
-    6
-  ];
-  // Let's use a standard 5-row triangle setup
+  // Official 8-ball triangle rack: 8-ball in center, alternating solids/stripes on back corners
   const numbers = [
     [1],
     [9, 2],
     [10, 8, 3],
     [11, 4, 12, 5],
-    [13, 6, 14, 7, 15]
+    [13, 6, 14, 7, 15],
   ];
 
   let ballIdx = 1;
   for (let row = 0; row < numbers.length; row++) {
     const rowBalls = numbers[row];
-    const x = startX + row * rowSpacing * 0.95;
-    const totalHeight = (rowBalls.length - 1) * (radius * 2 + 2);
+    const x = startX + row * rowSpacing * 0.96;
+    const totalHeight = (rowBalls.length - 1) * (radius * 2 + 1.5);
     const startYForRow = startY - totalHeight / 2;
 
     for (let i = 0; i < rowBalls.length; i++) {
@@ -84,15 +113,18 @@ export function createInitialRack(): Ball[] {
         id: ballIdx++,
         number: num,
         x,
-        y: startYForRow + i * (radius * 2 + 2),
+        y: startYForRow + i * (radius * 2 + 1.5),
         vx: 0,
         vy: 0,
         radius,
-        color: BALL_COLORS[num],
+        color: getBallColor(num, ballSet),
         type: num === 8 ? 'eight' : num <= 7 ? 'solid' : 'stripe',
         pocketed: false,
         spinX: 0,
         spinY: 0,
+        rotX: 0,
+        rotY: 0,
+        trail: [],
       });
     }
   }
@@ -109,13 +141,50 @@ export interface AimTrajectory {
   cushionBounce: { x: number; y: number; endX: number; endY: number } | null;
 }
 
+export interface PhysicsCallbacks {
+  onBallHit: (speed: number, ballA: Ball, ballB: Ball) => void;
+  onCushionHit: (speed: number, ball: Ball) => void;
+  onPocketEnter: (ball: Ball, pocketIndex: number) => void;
+  onPocket: (ball: Ball) => void;
+}
+
+export function clampCueBallPosition(x: number, y: number, balls: Ball[], radius = BALL_RADIUS): { x: number; y: number; valid: boolean } {
+  const minX = RAIL_SIZE + radius + 2;
+  const maxX = TABLE_WIDTH - RAIL_SIZE - radius - 2;
+  const minY = RAIL_SIZE + radius + 2;
+  const maxY = TABLE_HEIGHT - RAIL_SIZE - radius - 2;
+
+  const cx = Math.max(minX, Math.min(maxX, x));
+  const cy = Math.max(minY, Math.min(maxY, y));
+
+  const overlapsBall = balls.some(b => {
+    if (b.number === 0 || b.pocketed || b.dropping) return false;
+    return Math.hypot(b.x - cx, b.y - cy) < b.radius + radius + 2;
+  });
+
+  const overlapsPocket = POCKETS.some(p => Math.hypot(p.x - cx, p.y - cy) < p.radius + 3);
+  return { x: cx, y: cy, valid: !overlapsBall && !overlapsPocket };
+}
+
+export function findSafeCueBallSpot(balls: Ball[], preferredX = TABLE_WIDTH * 0.28, preferredY = TABLE_HEIGHT / 2): { x: number; y: number } {
+  const preferred = clampCueBallPosition(preferredX, preferredY, balls);
+  if (preferred.valid) return { x: preferred.x, y: preferred.y };
+
+  for (let r = 18; r <= 320; r += 18) {
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) {
+      const candidate = clampCueBallPosition(preferredX + Math.cos(a) * r, preferredY + Math.sin(a) * r, balls);
+      if (candidate.valid) return { x: candidate.x, y: candidate.y };
+    }
+  }
+  return { x: TABLE_WIDTH * 0.28, y: TABLE_HEIGHT / 2 };
+}
+
 export function updatePhysics(
   balls: Ball[],
-  onBallHit: (speed: number) => void,
-  onCushionHit: (speed: number) => void,
-  onPocket: (ball: Ball) => void
-): boolean {
+  callbacks: PhysicsCallbacks
+): { isMoving: boolean; maxSpeed: number } {
   let isMoving = false;
+  let maxSpeed = 0;
   const SUB_STEPS = 6;
   const dt = 1 / SUB_STEPS;
 
@@ -124,7 +193,6 @@ export function updatePhysics(
   const topBound = RAIL_SIZE;
   const bottomBound = TABLE_HEIGHT - RAIL_SIZE;
 
-  // Pocket jaw cutoffs
   const cornerCutoff = 38;
   const sideCutoff = 34;
   const halfW = TABLE_WIDTH / 2;
@@ -137,24 +205,26 @@ export function updatePhysics(
       // Handle pocket dropping animation
       if (ball.dropping) {
         isMoving = true;
-        ball.dropProgress = (ball.dropProgress || 0) + 0.05 * dt * 6;
+        ball.dropProgress = (ball.dropProgress || 0) + 0.065 * dt * 6;
         if (ball.dropTargetX !== undefined && ball.dropTargetY !== undefined) {
-          ball.x += (ball.dropTargetX - ball.x) * 0.15 * dt * 6;
-          ball.y += (ball.dropTargetY - ball.y) * 0.15 * dt * 6;
+          ball.x += (ball.dropTargetX - ball.x) * 0.18 * dt * 6;
+          ball.y += (ball.dropTargetY - ball.y) * 0.18 * dt * 6;
         }
         if ((ball.dropProgress || 0) >= 1) {
           ball.pocketed = true;
           ball.dropping = false;
           ball.vx = 0;
           ball.vy = 0;
-          onPocket(ball);
+          ball.trail = [];
+          callbacks.onPocket(ball);
         }
         continue;
       }
 
       // Check pockets
       let enteringPocket = false;
-      for (const p of POCKETS) {
+      for (let pIdx = 0; pIdx < POCKETS.length; pIdx++) {
+        const p = POCKETS[pIdx];
         const dx = ball.x - p.x;
         const dy = ball.y - p.y;
         const dist = Math.hypot(dx, dy);
@@ -164,36 +234,38 @@ export function updatePhysics(
           ball.dropProgress = 0;
           ball.dropTargetX = p.x;
           ball.dropTargetY = p.y;
-          ball.vx *= 0.3;
-          ball.vy *= 0.3;
+          ball.vx *= 0.28;
+          ball.vy *= 0.28;
           enteringPocket = true;
           isMoving = true;
+          callbacks.onPocketEnter(ball, pIdx);
           break;
         }
       }
       if (enteringPocket) continue;
 
       const speed = Math.hypot(ball.vx, ball.vy);
+      if (speed > maxSpeed) maxSpeed = speed;
 
       // Move ball
-      if (speed > 0.012) {
+      if (speed > 0.025) {
         isMoving = true;
-        ball.x += (ball.vx * dt);
-        ball.y += (ball.vy * dt);
+        ball.x += ball.vx * dt;
+        ball.y += ball.vy * dt;
 
-        // Smooth 3D sphere rolling rotation (proportional to distance traveled)
-        const rollSpeed = speed * dt / ball.radius;
+        // Smooth 3D sphere rolling rotation
+        const rollSpeed = (speed * dt) / ball.radius;
         const dirX = ball.vx / speed;
         const dirY = ball.vy / speed;
         ball.rotX = ((ball.rotX || 0) + dirY * rollSpeed) % (Math.PI * 2);
         ball.rotY = ((ball.rotY || 0) - dirX * rollSpeed) % (Math.PI * 2);
 
-        // Continuous smooth rolling friction: constant deceleration + minor aerodynamic drag
-        const rollingDecel = 0.007 * dt;
-        const drag = Math.pow(0.9995, dt);
+        // Continuous smooth rolling friction + low-speed settle cutoff
+        const rollingDecel = 0.0085 * dt;
+        const drag = Math.pow(0.9994, dt);
         const newSpeed = Math.max(0, (speed - rollingDecel) * drag);
 
-        if (newSpeed <= 0.012) {
+        if (newSpeed <= 0.025) {
           ball.vx = 0;
           ball.vy = 0;
         } else {
@@ -206,7 +278,7 @@ export function updatePhysics(
         ball.vy = 0;
       }
 
-      // Cushion collisions with pocket jaw protection
+      // Cushion collisions with pocket jaw protection & english bounce
       const inTopLeftCushion = ball.x >= leftBound + cornerCutoff && ball.x <= halfW - sideCutoff;
       const inTopRightCushion = ball.x >= halfW + sideCutoff && ball.x <= rightBound - cornerCutoff;
       const inBottomLeftCushion = ball.x >= leftBound + cornerCutoff && ball.x <= halfW - sideCutoff;
@@ -214,26 +286,25 @@ export function updatePhysics(
       const inLeftCushion = ball.y >= topBound + cornerCutoff && ball.y <= bottomBound - cornerCutoff;
       const inRightCushion = ball.y >= topBound + cornerCutoff && ball.y <= bottomBound - cornerCutoff;
 
-      const restitution = 0.82;
+      const restitution = 0.83;
       const cushionDamp = 0.98;
+      const englishShift = ball.type === 'cue' ? (ball.spinX || 0) * 0.45 : 0;
 
       // Left Rail
       if (ball.x - ball.radius < leftBound) {
         if (inLeftCushion) {
           ball.x = leftBound + ball.radius;
           ball.vx = Math.abs(ball.vx) * restitution;
-          ball.vy *= cushionDamp;
-          if (speed > 0.6) onCushionHit(speed);
+          ball.vy = ball.vy * cushionDamp + englishShift;
+          if (ball.type === 'cue') ball.spinX *= 0.4;
+          if (speed > 0.5) callbacks.onCushionHit(speed, ball);
         } else {
-          // Near corner pocket jaws: subtle angle deflection towards center or into pocket
           const nearTopCorner = ball.y < topBound + cornerCutoff;
           const nearBottomCorner = ball.y > bottomBound - cornerCutoff;
-          if (nearTopCorner && ball.y - topBound > ball.radius) {
+          if ((nearTopCorner && ball.y - topBound > ball.radius) || (nearBottomCorner && bottomBound - ball.y > ball.radius)) {
             ball.x = leftBound + ball.radius;
             ball.vx = Math.abs(ball.vx) * restitution;
-          } else if (nearBottomCorner && bottomBound - ball.y > ball.radius) {
-            ball.x = leftBound + ball.radius;
-            ball.vx = Math.abs(ball.vx) * restitution;
+            if (speed > 0.5) callbacks.onCushionHit(speed, ball);
           }
         }
       }
@@ -243,17 +314,16 @@ export function updatePhysics(
         if (inRightCushion) {
           ball.x = rightBound - ball.radius;
           ball.vx = -Math.abs(ball.vx) * restitution;
-          ball.vy *= cushionDamp;
-          if (speed > 0.6) onCushionHit(speed);
+          ball.vy = ball.vy * cushionDamp - englishShift;
+          if (ball.type === 'cue') ball.spinX *= 0.4;
+          if (speed > 0.5) callbacks.onCushionHit(speed, ball);
         } else {
           const nearTopCorner = ball.y < topBound + cornerCutoff;
           const nearBottomCorner = ball.y > bottomBound - cornerCutoff;
-          if (nearTopCorner && ball.y - topBound > ball.radius) {
+          if ((nearTopCorner && ball.y - topBound > ball.radius) || (nearBottomCorner && bottomBound - ball.y > ball.radius)) {
             ball.x = rightBound - ball.radius;
             ball.vx = -Math.abs(ball.vx) * restitution;
-          } else if (nearBottomCorner && bottomBound - ball.y > ball.radius) {
-            ball.x = rightBound - ball.radius;
-            ball.vx = -Math.abs(ball.vx) * restitution;
+            if (speed > 0.5) callbacks.onCushionHit(speed, ball);
           }
         }
       }
@@ -263,8 +333,9 @@ export function updatePhysics(
         if (inTopLeftCushion || inTopRightCushion) {
           ball.y = topBound + ball.radius;
           ball.vy = Math.abs(ball.vy) * restitution;
-          ball.vx *= cushionDamp;
-          if (speed > 0.6) onCushionHit(speed);
+          ball.vx = ball.vx * cushionDamp + englishShift;
+          if (ball.type === 'cue') ball.spinX *= 0.4;
+          if (speed > 0.5) callbacks.onCushionHit(speed, ball);
         }
       }
 
@@ -273,12 +344,21 @@ export function updatePhysics(
         if (inBottomLeftCushion || inBottomRightCushion) {
           ball.y = bottomBound - ball.radius;
           ball.vy = -Math.abs(ball.vy) * restitution;
-          ball.vx *= cushionDamp;
-          if (speed > 0.6) onCushionHit(speed);
+          ball.vx = ball.vx * cushionDamp - englishShift;
+          if (ball.type === 'cue') ball.spinX *= 0.4;
+          if (speed > 0.5) callbacks.onCushionHit(speed, ball);
         }
       }
 
-      // Ball-to-ball collisions
+      // Safety table bounds clamp (prevents out-of-bounds glitch outside pockets)
+      if (!ball.dropping) {
+        if (ball.x < leftBound - 6 || ball.x > rightBound + 6 || ball.y < topBound - 6 || ball.y > bottomBound + 6) {
+          ball.x = Math.max(leftBound + ball.radius, Math.min(rightBound - ball.radius, ball.x));
+          ball.y = Math.max(topBound + ball.radius, Math.min(bottomBound - ball.radius, ball.y));
+        }
+      }
+
+      // Ball-to-ball elastic collisions
       for (let j = i + 1; j < balls.length; j++) {
         const other = balls[j];
         if (other.pocketed || other.dropping) continue;
@@ -289,7 +369,6 @@ export function updatePhysics(
         const minDist = ball.radius + other.radius;
 
         if (dist < minDist && dist > 0.001) {
-          // Precise overlap resolution
           const overlap = 0.5 * (minDist - dist);
           const nx = dx / dist;
           const ny = dy / dist;
@@ -299,7 +378,6 @@ export function updatePhysics(
           other.x += nx * overlap;
           other.y += ny * overlap;
 
-          // Elastic collision impulse
           const kx = ball.vx - other.vx;
           const ky = ball.vy - other.vy;
           const normalVel = nx * kx + ny * ky;
@@ -313,17 +391,24 @@ export function updatePhysics(
             other.vx += p * nx;
             other.vy += p * ny;
 
-            // Spin interaction: apply backspin/topspin follow & draw
+            // Topspin / Backspin follow & draw physics
             if (ball.type === 'cue' && ball.spinY) {
-              const spinMag = ball.spinY * 0.45;
-              ball.vx += nx * spinMag;
-              ball.vy += ny * spinMag;
-              ball.spinY *= 0.4; // Spin dissipates on impact
+              // spinY < 0 = topspin (follow forward), spinY > 0 = backspin (draw backward)
+              const followForce = -ball.spinY * 1.8;
+              ball.vx += nx * followForce;
+              ball.vy += ny * followForce;
+              ball.spinY *= 0.25;
+            }
+            if (other.type === 'cue' && other.spinY) {
+              const followForce = -other.spinY * 1.8;
+              other.vx -= nx * followForce;
+              other.vy -= ny * followForce;
+              other.spinY *= 0.25;
             }
 
             const impactSpeed = Math.hypot(kx, ky);
-            if (impactSpeed > 0.4) {
-              onBallHit(impactSpeed);
+            if (impactSpeed > 0.35) {
+              callbacks.onBallHit(impactSpeed, ball, other);
             }
           }
         }
@@ -331,11 +416,27 @@ export function updatePhysics(
     }
   }
 
-  return isMoving;
+  // Record smooth velocity trail points once per frame for fast-moving balls
+  for (const ball of balls) {
+    if (ball.pocketed || ball.dropping) {
+      ball.trail = [];
+      continue;
+    }
+    const spd = Math.hypot(ball.vx, ball.vy);
+    if (!ball.trail) ball.trail = [];
+    if (spd > 3.2) {
+      ball.trail.push({ x: ball.x, y: ball.y });
+      if (ball.trail.length > 7) ball.trail.shift();
+    } else if (ball.trail.length > 0) {
+      ball.trail.shift();
+    }
+  }
+
+  return { isMoving, maxSpeed };
 }
 
 /**
- * Calculates high-accuracy ghost ball position, deflection lines, and target direction
+ * Raycast trajectory for ghost ball, deflection lines, and cushion bank guide
  */
 export function calculateAimTrajectory(
   cueBall: Ball,
@@ -344,7 +445,7 @@ export function calculateAimTrajectory(
 ): AimTrajectory {
   const cos = Math.cos(aimAngle);
   const sin = Math.sin(aimAngle);
-  const maxDistance = 600;
+  const maxDistance = 680;
 
   let closestHitDist = maxDistance;
   let targetBall: Ball | null = null;
@@ -355,18 +456,15 @@ export function calculateAimTrajectory(
   const topBound = RAIL_SIZE + cueBall.radius;
   const bottomBound = TABLE_HEIGHT - RAIL_SIZE - cueBall.radius;
 
-  // 1. Raycast against all active balls
   for (const b of balls) {
     if (b.number === 0 || b.pocketed || b.dropping) continue;
 
     const dx = b.x - cueBall.x;
     const dy = b.y - cueBall.y;
-    // Project vector onto ray
     const t = dx * cos + dy * sin;
-    if (t <= 0) continue; // Behind cue ball
+    if (t <= 0) continue;
 
-    // Perpendicular distance squared
-    const d2 = (dx * dx + dy * dy) - t * t;
+    const d2 = dx * dx + dy * dy - t * t;
     const collisionDist = cueBall.radius + b.radius;
     const collisionDist2 = collisionDist * collisionDist;
 
@@ -397,15 +495,13 @@ export function calculateAimTrajectory(
     };
     aimLineEnd = ghostBallPos;
 
-    // Normal vector from ghost ball to target ball
     const nx = targetBall.x - ghostBallPos.x;
     const ny = targetBall.y - ghostBallPos.y;
     const nDist = Math.hypot(nx, ny) || 1;
     const normX = nx / nDist;
     const normY = ny / nDist;
 
-    // Target ball path length
-    const targetLen = 140;
+    const targetLen = 145;
     targetPath = {
       fromX: targetBall.x,
       fromY: targetBall.y,
@@ -413,7 +509,6 @@ export function calculateAimTrajectory(
       toY: targetBall.y + normY * targetLen,
     };
 
-    // Cue ball deflection along tangent
     const tangentX = -normY;
     const tangentY = normX;
     const cueDotTan = cos * tangentX + sin * tangentY;
@@ -428,7 +523,6 @@ export function calculateAimTrajectory(
       toY: ghostBallPos.y + cueTanDirY * defLen,
     };
   } else {
-    // Raycast against cushions for bank guide
     let minCushionT = maxDistance;
     let hitNormal = { x: 0, y: 0 };
 
@@ -465,11 +559,10 @@ export function calculateAimTrajectory(
       const hitY = cueBall.y + sin * minCushionT;
       aimLineEnd = { x: hitX, y: hitY };
 
-      // Reflect direction
       const dot = cos * hitNormal.x + sin * hitNormal.y;
       const refX = cos - 2 * dot * hitNormal.x;
       const refY = sin - 2 * dot * hitNormal.y;
-      const bounceLen = 90;
+      const bounceLen = 95;
 
       cushionBounce = {
         x: hitX,
@@ -487,5 +580,146 @@ export function calculateAimTrajectory(
     targetPath,
     cueDeflection,
     cushionBounce,
+  };
+}
+
+/**
+ * Check if line segment (ax, ay) -> (bx, by) is blocked by another ball
+ */
+function isPathBlocked(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  balls: Ball[],
+  ignoreIds: number[],
+  clearanceRadius = BALL_RADIUS * 1.95
+): boolean {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  if (len2 < 1) return false;
+  const len = Math.sqrt(len2);
+  const ux = dx / len;
+  const uy = dy / len;
+
+  for (const b of balls) {
+    if (b.pocketed || b.dropping || ignoreIds.includes(b.number)) continue;
+    const vx = b.x - ax;
+    const vy = b.y - ay;
+    const proj = vx * ux + vy * uy;
+    if (proj <= 4 || proj >= len - 4) continue;
+    const perp2 = vx * vx + vy * vy - proj * proj;
+    if (perp2 < clearanceRadius * clearanceRadius) return true;
+  }
+  return false;
+}
+
+/**
+ * Smart AI Shot Calculator:
+ * Evaluates legal targets against all 6 pockets using ghost-ball alignment & line-of-sight.
+ */
+export function computeSmartAIShot(
+  cueBall: Ball,
+  balls: Ball[],
+  aiGroup: 'solid' | 'stripe' | 'unassigned',
+  difficulty: 'casual' | 'pro' | 'master'
+): { angle: number; powerPercent: number; targetNumber: number | null } {
+  const activeBalls = balls.filter(b => b.number > 0 && !b.pocketed && !b.dropping);
+
+  let legalTargets = activeBalls.filter(b => {
+    if (aiGroup === 'solid') return b.type === 'solid';
+    if (aiGroup === 'stripe') return b.type === 'stripe';
+    return b.type === 'solid' || b.type === 'stripe';
+  });
+
+  if (legalTargets.length === 0) {
+    const eight = activeBalls.find(b => b.number === 8);
+    legalTargets = eight ? [eight] : activeBalls;
+  }
+
+  let bestScore = -Infinity;
+  let bestAngle = 0;
+  let bestPower = 62;
+  let bestTargetNum: number | null = legalTargets[0]?.number ?? null;
+
+  for (const target of legalTargets) {
+    for (const pocket of POCKETS) {
+      const toPocketX = pocket.x - target.x;
+      const toPocketY = pocket.y - target.y;
+      const distToPocket = Math.hypot(toPocketX, toPocketY);
+      if (distToPocket < 1) continue;
+
+      const pDirX = toPocketX / distToPocket;
+      const pDirY = toPocketY / distToPocket;
+
+      // Ghost ball contact point behind target ball
+      const contactDist = cueBall.radius + target.radius;
+      const ghostX = target.x - pDirX * contactDist;
+      const ghostY = target.y - pDirY * contactDist;
+
+      // Skip ghost positions outside playable rails
+      if (
+        ghostX < RAIL_SIZE + 6 ||
+        ghostX > TABLE_WIDTH - RAIL_SIZE - 6 ||
+        ghostY < RAIL_SIZE + 6 ||
+        ghostY > TABLE_HEIGHT - RAIL_SIZE - 6
+      ) {
+        continue;
+      }
+
+      const toGhostX = ghostX - cueBall.x;
+      const toGhostY = ghostY - cueBall.y;
+      const distToGhost = Math.hypot(toGhostX, toGhostY);
+      if (distToGhost < 1) continue;
+
+      const cDirX = toGhostX / distToGhost;
+      const cDirY = toGhostY / distToGhost;
+
+      // Cut angle alignment (dot = 1.0 straight shot, < 0.15 impossible thin cut)
+      const alignment = cDirX * pDirX + cDirY * pDirY;
+      if (alignment < 0.22) continue;
+
+      const cueBlocked = isPathBlocked(cueBall.x, cueBall.y, ghostX, ghostY, balls, [0, target.number]);
+      const targetBlocked = isPathBlocked(target.x, target.y, pocket.x, pocket.y, balls, [0, target.number]);
+      if (cueBlocked || targetBlocked) continue;
+
+      const score = alignment * 120 - distToPocket * 0.14 - distToGhost * 0.1;
+      if (score > bestScore) {
+        bestScore = score;
+        bestAngle = Math.atan2(toGhostY, toGhostX);
+        bestPower = Math.min(88, Math.max(42, Math.round(40 + (distToGhost + distToPocket) * 0.085)));
+        bestTargetNum = target.number;
+      }
+    }
+  }
+
+  // Fallback: hit closest unobstructed legal ball safely if no direct pocket shot is open
+  if (bestScore === -Infinity && legalTargets.length > 0) {
+    let minD = Infinity;
+    for (const target of legalTargets) {
+      const blocked = isPathBlocked(cueBall.x, cueBall.y, target.x, target.y, balls, [0, target.number], BALL_RADIUS * 1.8);
+      const d = Math.hypot(target.x - cueBall.x, target.y - cueBall.y) + (blocked ? 400 : 0);
+      if (d < minD) {
+        minD = d;
+        bestAngle = Math.atan2(target.y - cueBall.y, target.x - cueBall.x);
+        bestPower = 54;
+        bestTargetNum = target.number;
+      }
+    }
+  }
+
+  // Natural human-like aim variance by difficulty
+  const spread =
+    difficulty === 'casual'
+      ? (Math.random() - 0.5) * 0.16
+      : difficulty === 'pro'
+      ? (Math.random() - 0.5) * 0.055
+      : (Math.random() - 0.5) * 0.015;
+
+  return {
+    angle: bestAngle + spread,
+    powerPercent: bestPower,
+    targetNumber: bestTargetNum,
   };
 }
