@@ -1,6 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { PlayerProfile } from '../types';
 import { soundSystem } from '../utils/audio';
+import {
+  fetchSupabaseLeaderboard,
+  isSupabaseConfigured,
+  SupabaseLeaderboardRow,
+} from '../utils/supabase';
 import { X, Trophy, Crown } from 'lucide-react';
 
 interface LeaderboardModalProps {
@@ -10,32 +15,71 @@ interface LeaderboardModalProps {
 
 type Segment = 'overall' | 'ludo' | 'pool_8ball' | 'snooker';
 
+const REGION_META: Record<string, { country: string; flag: string }> = {
+  pk: { country: 'Pakistan', flag: '🇵🇰' },
+  uae: { country: 'UAE', flag: '🇦🇪' },
+  uk: { country: 'United Kingdom', flag: '🇬🇧' },
+  jp: { country: 'Japan', flag: '🇯🇵' },
+};
+
 export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({ profile, onClose }) => {
   const [segment, setSegment] = useState<Segment>('overall');
   const [regionFilter, setRegionFilter] = useState<'all' | 'pk' | 'uae' | 'uk' | 'jp'>('all');
+  const [remoteRows, setRemoteRows] = useState<SupabaseLeaderboardRow[]>([]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    fetchSupabaseLeaderboard(50).then((rows) => {
+      if (!cancelled && rows.length > 0) setRemoteRows(rows);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const leaders = useMemo(() => {
-    const base = [
-      { id: '1', name: 'Alex "The Cue" Vance', country: 'United Kingdom', flag: '🇬🇧', region: 'uk', tier: 'Grandmaster', poolWins: 68, snookerWins: 42, ludoWins: 32, streak: 14 },
-      { id: '2', name: 'Hassan Ali', country: 'Pakistan', flag: '🇵🇰', region: 'pk', tier: 'Club Legend', poolWins: 54, snookerWins: 31, ludoWins: 48, streak: 11 },
-      { id: '3', name: 'Kenji Takahashi', country: 'Japan', flag: '🇯🇵', region: 'jp', tier: 'Pro Tactician', poolWins: 41, snookerWins: 38, ludoWins: 25, streak: 9 },
-      { id: '4', name: 'Amina Al-Mansoor', country: 'UAE', flag: '🇦🇪', region: 'uae', tier: 'Pro Tactician', poolWins: 29, snookerWins: 18, ludoWins: 61, streak: 8 },
-      { id: '5', name: 'Tariq Mehmood', country: 'Pakistan', flag: '🇵🇰', region: 'pk', tier: 'Challenger', poolWins: 34, snookerWins: 14, ludoWins: 29, streak: 5 },
-      {
-        id: 'you',
-        name: `${profile.displayName} (You)`,
-        country: 'Pakistan',
-        flag: '🇵🇰',
-        region: 'pk',
-        tier: `Lv.${profile.level}`,
-        poolWins: profile.poolWins ?? profile.wins,
-        snookerWins: profile.snookerWins ?? 0,
-        ludoWins: profile.ludoWins ?? 0,
-        streak: profile.winStreak,
-      },
-    ];
+    const base =
+      remoteRows.length > 0
+        ? remoteRows.map((r) => {
+            const meta = REGION_META[r.region] || REGION_META.pk;
+            return {
+              id: r.id,
+              name: r.display_name,
+              country: meta.country,
+              flag: meta.flag,
+              region: r.region || 'pk',
+              tier: `Lv.${r.level}`,
+              poolWins: r.pool_wins || 0,
+              snookerWins: r.snooker_wins || 0,
+              ludoWins: r.ludo_wins || 0,
+              streak: r.win_streak || 0,
+            };
+          })
+        : [
+            { id: '1', name: 'Alex "The Cue" Vance', country: 'United Kingdom', flag: '🇬🇧', region: 'uk', tier: 'Grandmaster', poolWins: 68, snookerWins: 42, ludoWins: 32, streak: 14 },
+            { id: '2', name: 'Hassan Ali', country: 'Pakistan', flag: '🇵🇰', region: 'pk', tier: 'Club Legend', poolWins: 54, snookerWins: 31, ludoWins: 48, streak: 11 },
+            { id: '3', name: 'Kenji Takahashi', country: 'Japan', flag: '🇯🇵', region: 'jp', tier: 'Pro Tactician', poolWins: 41, snookerWins: 38, ludoWins: 25, streak: 9 },
+            { id: '4', name: 'Amina Al-Mansoor', country: 'UAE', flag: '🇦🇪', region: 'uae', tier: 'Pro Tactician', poolWins: 29, snookerWins: 18, ludoWins: 61, streak: 8 },
+            { id: '5', name: 'Tariq Mehmood', country: 'Pakistan', flag: '🇵🇰', region: 'pk', tier: 'Challenger', poolWins: 34, snookerWins: 14, ludoWins: 29, streak: 5 },
+          ];
 
-    const withMetric = base.map((entry) => {
+    const youEntry = {
+      id: 'you',
+      name: `${profile.displayName} (You)`,
+      country: 'Pakistan',
+      flag: '🇵🇰',
+      region: 'pk',
+      tier: `Lv.${profile.level}`,
+      poolWins: profile.poolWins ?? profile.wins,
+      snookerWins: profile.snookerWins ?? 0,
+      ludoWins: profile.ludoWins ?? 0,
+      streak: profile.winStreak,
+    };
+
+    const merged = remoteRows.length > 0 ? base : [...base, youEntry];
+
+    const withMetric = merged.map((entry) => {
       const totalWins = entry.poolWins + entry.snookerWins + entry.ludoWins;
       const metricWins =
         segment === 'ludo'
@@ -52,7 +96,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({ profile, onC
       .filter((l) => (regionFilter === 'all' ? true : l.region === regionFilter))
       .sort((a, b) => b.metricWins - a.metricWins)
       .map((item, idx) => ({ ...item, rank: idx + 1 }));
-  }, [profile, regionFilter, segment]);
+  }, [profile, regionFilter, remoteRows, segment]);
 
   return (
     <div className="fixed inset-0 z-[115] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm select-none">

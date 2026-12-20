@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Mail, ArrowRight, ShieldCheck, X, User } from 'lucide-react';
+import { Mail, ArrowRight, ShieldCheck, X, User, CheckCircle2 } from 'lucide-react';
 import { SUPER_ADMIN_EMAIL } from '../utils/progression';
+import { isSupabaseConfigured, signInWithSupabaseMagicLink } from '../utils/supabase';
 
 interface LoginScreenProps {
   currentEmail: string | null;
@@ -17,14 +18,31 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 }) => {
   const [email, setEmail] = useState<string>(currentEmail || '');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [sending, setSending] = useState<boolean>(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = email.trim();
     if (!cleaned || !cleaned.includes('@') || !cleaned.includes('.')) {
       setError('Please enter a valid email address.');
       return;
     }
+    setError(null);
+    setNotice(null);
+
+    if (isSupabaseConfigured) {
+      setSending(true);
+      const otpRes = await signInWithSupabaseMagicLink(cleaned);
+      setSending(false);
+      if (!otpRes.ok) {
+        setError(otpRes.error || 'Could not send sign-in link.');
+        return;
+      }
+      setNotice('Check your email for your secure sign-in link to sync your profile.');
+      return;
+    }
+
     const res = onLogin(cleaned);
     if (!res.ok) {
       setError(res.error || 'Unable to sign in with this email.');
@@ -61,6 +79,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </div>
         )}
 
+        {notice && (
+          <div className="px-3.5 py-2.5 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-xs font-semibold flex items-start gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{notice}</span>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <label className="text-xs font-mono uppercase text-neutral-600 dark:text-[#C4B5A7]">Email Address</label>
@@ -73,6 +98,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 onChange={(e) => {
                   setEmail(e.target.value);
                   setError(null);
+                  setNotice(null);
                 }}
                 placeholder="player@example.com"
                 className="w-full pl-10 pr-4 py-3 rounded-xl border border-red-200 dark:border-[#4A3A34] bg-white dark:bg-[#0F0C0B] text-[#1F1A17] dark:text-[#F5EFE6] text-sm focus:outline-none focus:border-[#9E1B24]"
@@ -82,9 +108,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
           <button
             type="submit"
-            className="w-full py-3.5 text-xs font-bold tracking-wider uppercase btn-emboss-crimson rounded-xl flex items-center justify-center gap-2"
+            disabled={sending}
+            className="w-full py-3.5 text-xs font-bold tracking-wider uppercase btn-emboss-crimson rounded-xl flex items-center justify-center gap-2 disabled:opacity-70"
           >
-            <span>Save & Sign In</span>
+            <span>
+              {sending
+                ? 'Sending Link...'
+                : isSupabaseConfigured
+                ? 'Email Sign-In Link'
+                : 'Save & Sign In'}
+            </span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>

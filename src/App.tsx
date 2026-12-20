@@ -45,6 +45,15 @@ import {
   saveProfile,
   SUPER_ADMIN_EMAIL,
 } from './utils/progression';
+import {
+  fetchProfileFromSupabase,
+  isSupabaseConfigured,
+  logMatchToSupabase,
+  signOutSupabase,
+  submitCheckoutToSupabase,
+  supabase,
+  syncProfileToSupabase,
+} from './utils/supabase';
 import { Gift } from 'lucide-react';
 
 const SNOOKER_PRIZE_BY_DIFFICULTY: Record<AIDifficulty, number> = {
@@ -128,6 +137,69 @@ export default function App() {
     soundSystem.playUITap();
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   };
+
+  // Sync Supabase auth session (when VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY are configured)
+  const [supabaseAuthenticated, setSupabaseAuthenticated] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    let mounted = true;
+
+    const hydrateFromSession = async (email: string) => {
+      const { profile: localMerged } = mergeGuestIntoEmailProfile(email);
+      const remote = await fetchProfileFromSupabase();
+      if (!mounted) return;
+      const merged = remote ? saveProfile({ ...localMerged, ...remote, email }) : localMerged;
+      setLoggedInEmail(email);
+      try {
+        localStorage.setItem('pool_logged_in_email', email);
+      } catch {}
+      setProfile(merged);
+      setTableConfig((prev) => ({
+        ...prev,
+        felt: merged.equippedFelt || prev.felt,
+        cue: merged.equippedCue || prev.cue,
+        ballSet: merged.equippedBallSet || prev.ballSet,
+        ludoBoard: merged.equippedLudoBoard || prev.ludoBoard,
+        diceSkin: merged.equippedDiceSkin || prev.diceSkin,
+        ludoPiece: merged.equippedLudoPiece || prev.ludoPiece,
+      }));
+      setSupabaseAuthenticated(true);
+      if (!remote) {
+        void syncProfileToSupabase(merged);
+      }
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      const email = data.session?.user?.email;
+      if (email) {
+        void hydrateFromSession(email);
+      }
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      const email = session?.user?.email;
+      if (email) {
+        void hydrateFromSession(email);
+      } else if (mounted) {
+        setSupabaseAuthenticated(false);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  // Debounced cloud save when authenticated with Supabase
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabaseAuthenticated) return;
+    const timer = setTimeout(() => {
+      void syncProfileToSupabase(profile);
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [profile, supabaseAuthenticated]);
 
   const [activeRoom, setActiveRoom] = useState<LobbyRoom>(DEFAULT_FALLBACK_ROOM);
   const [matchKey, setMatchKey] = useState<number>(0);
@@ -214,6 +286,8 @@ export default function App() {
   };
 
   const handleContinueAsGuest = () => {
+    void signOutSupabase();
+    setSupabaseAuthenticated(false);
     setLoggedInEmail(null);
     try {
       localStorage.removeItem('pool_logged_in_email');
@@ -361,6 +435,16 @@ export default function App() {
       scoreSummary: summary.subtitle,
     });
     setProfile(nextProfile);
+    if (isSupabaseConfigured && supabaseAuthenticated) {
+      void logMatchToSupabase({
+        category: activeRoom.gameCategory || 'pool_8ball',
+        roomName: activeRoom.name,
+        tier: activeRoom.tier || 'free',
+        result: summary.isPractice ? 'practice' : summary.won ? 'won' : 'lost',
+        creditsDelta: summary.coinsAwarded - activeRoom.fee,
+        scoreSummary: summary.subtitle,
+      });
+    }
     setMatchSummary(summary);
     setGameState('ROUND_OVER');
   };
@@ -440,6 +524,9 @@ export default function App() {
   ) => {
     const nextCfg = appendCheckoutPlaceholder(adminConfig, req);
     setAdminConfig(nextCfg);
+    if (isSupabaseConfigured && supabaseAuthenticated) {
+      void submitCheckoutToSupabase(req);
+    }
   };
 
   return (
