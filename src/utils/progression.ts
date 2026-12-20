@@ -91,7 +91,7 @@ export const DEFAULT_ADMIN_CONFIG: AdminConfig = {
   unlimitedAdminCredits: true,
   featuredTables: ['emerald', 'crimson', 'sapphire', 'gold'],
   featuredCues: ['carbon', 'rosewood', 'ivory_gold', 'dragon'],
-  featuredLudoBoards: ['modern_pastel', 'royal_walnut', 'midnight_velvet'],
+  featuredLudoBoards: ['modern_pastel', 'royal_walnut', 'midnight_velvet', 'black_marble_gold', 'royal_castle'],
   featuredDiceSkins: ['royal_obsidian_gold', 'tri_color_lacquer', 'pastel_classic'],
   transferLogs: [],
   pendingCheckouts: [],
@@ -178,7 +178,7 @@ export function createDefaultProfile(email: string | null): PlayerProfile {
     unlockedTables: [...ALL_LOCKER_TABLES],
     unlockedCues: [...ALL_LOCKER_CUES],
     unlockedBallSets: ['classic', 'vibrant', 'ivory'],
-    unlockedLudoBoards: ['modern_pastel', 'royal_walnut', 'midnight_velvet'],
+    unlockedLudoBoards: ['modern_pastel', 'royal_walnut', 'midnight_velvet', 'black_marble_gold', 'royal_castle'],
     unlockedDiceSkins: ['royal_obsidian_gold', 'tri_color_lacquer', 'pastel_classic'],
     challenges: DEFAULT_CHALLENGES.map((c) => ({ ...c })),
     matchHistory: [],
@@ -361,6 +361,20 @@ export const LUDO_BOARD_CATALOG: {
     price: 40,
     desc: 'Noir gold-leaf tournament board with luminous jewel quadrants.',
     swatches: ['#059669', '#D97706', '#E11D48', '#2563EB'],
+  },
+  {
+    id: 'black_marble_gold',
+    name: 'Black Marble & Gold',
+    price: 0,
+    desc: 'Nero Marquina black marble border with double gold pinstripe inlay, Carrara white track & recessed gold yard sockets.',
+    swatches: ['#0B6636', '#C88E12', '#9C111B', '#0D3B8A'],
+  },
+  {
+    id: 'royal_castle',
+    name: 'Royal Castle Citadel',
+    price: 0,
+    desc: 'Sunlit sandstone fortress border with domed corner turrets, cliffside waterfalls, travertine track & gemstone center pyramid.',
+    swatches: ['#157042', '#C9901A', '#9B1A1F', '#164A8A'],
   },
 ];
 

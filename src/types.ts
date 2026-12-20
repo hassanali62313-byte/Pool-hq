@@ -35,7 +35,12 @@ export type CueStyle =
 
 export type BallSetStyle = 'classic' | 'vibrant' | 'ivory';
 
-export type LudoBoardTheme = 'modern_pastel' | 'royal_walnut' | 'midnight_velvet';
+export type LudoBoardTheme =
+  | 'modern_pastel'
+  | 'royal_walnut'
+  | 'midnight_velvet'
+  | 'black_marble_gold'
+  | 'royal_castle';
 export type DiceSkin = 'royal_obsidian_gold' | 'tri_color_lacquer' | 'pastel_classic';
 export type LudoPieceTheme = 'knight' | 'suv' | 'bike';
 export type LudoMode = 'classic' | 'turbo';

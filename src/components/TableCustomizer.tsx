@@ -42,7 +42,7 @@ export const TableCustomizer: React.FC<TableCustomizerProps> = ({
   unlockedTables,
   unlockedCues,
   unlockedBallSets,
-  unlockedLudoBoards = ['modern_pastel', 'royal_walnut', 'midnight_velvet'],
+  unlockedLudoBoards = ['modern_pastel', 'royal_walnut', 'midnight_velvet', 'black_marble_gold', 'royal_castle'],
   unlockedDiceSkins = ['royal_obsidian_gold', 'tri_color_lacquer', 'pastel_classic'],
   featuredTables = [],
   featuredCues = [],
@@ -328,7 +328,7 @@ export const TableCustomizer: React.FC<TableCustomizerProps> = ({
                 </label>
                 <div className="grid grid-cols-1 gap-2.5 pb-1">
                   {LUDO_BOARD_CATALOG.map((board) => {
-                    const unlocked = unlockedLudoBoards.includes(board.id);
+                    const unlocked = board.price === 0 || unlockedLudoBoards.includes(board.id);
                     const selected = (config.ludoBoard || 'modern_pastel') === board.id;
                     const isFeatured = featuredLudoBoards.includes(board.id);
                     return (
@@ -362,9 +362,22 @@ export const TableCustomizer: React.FC<TableCustomizerProps> = ({
                                   Default
                                 </span>
                               )}
-                              {isFeatured && board.id !== 'modern_pastel' && (
-                                <Crown className="w-3.5 h-3.5 text-amber-400" />
+                              {board.id === 'black_marble_gold' && (
+                                <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-400/50 text-[9px] font-mono uppercase">
+                                  Marble · Optional
+                                </span>
                               )}
+                              {board.id === 'royal_castle' && (
+                                <span className="px-1.5 py-0.5 rounded bg-stone-500/20 text-stone-800 dark:text-amber-200 border border-amber-500/50 text-[9px] font-mono uppercase">
+                                  Castle · Optional
+                                </span>
+                              )}
+                              {isFeatured &&
+                                board.id !== 'modern_pastel' &&
+                                board.id !== 'black_marble_gold' &&
+                                board.id !== 'royal_castle' && (
+                                  <Crown className="w-3.5 h-3.5 text-amber-400" />
+                                )}
                             </div>
                             <p className={`text-[10px] ${selected ? 'text-red-100' : 'text-neutral-500 dark:text-[#B8A89A]'}`}>
                               {board.desc}

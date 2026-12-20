@@ -175,9 +175,15 @@ export const LudoEngine: React.FC<LudoEngineProps> = ({
     };
   }, []);
 
+  useEffect(() => {
+    setActiveBoardTheme(boardTheme);
+  }, [boardTheme]);
+
   const currentColor = activeColors[turnIndex % activeColors.length];
   const currentPlayer = players[currentColor];
   const palette = LUDO_THEME_PALETTES[activeBoardTheme] || LUDO_THEME_PALETTES.modern_pastel;
+  const isMarbleGold = Boolean(palette.isMarbleGold);
+  const isRoyalCastle = Boolean(palette.isRoyalCastle);
   const diceStyle = getDiceSkinClasses(activeDiceSkin);
 
   const movableIds = useMemo(
@@ -565,7 +571,50 @@ export const LudoEngine: React.FC<LudoEngineProps> = ({
           isStar = true;
         }
 
-        const tileShadow = isStar
+        const laneOwnerColor: LudoColor =
+          startArrowColor || (c === 7 && r >= 9 ? 'red' : r === 7 && c <= 5 ? 'green' : c === 7 && r <= 5 ? 'yellow' : 'blue');
+
+        const cellBgStyle: React.CSSProperties = isMarbleGold
+          ? isStar
+            ? {
+                background: 'linear-gradient(135deg, #F6DC8C 0%, #C89B34 52%, #9B711B 100%)',
+                borderColor: '#7A5612',
+              }
+            : startArrowColor || isHomeLane
+            ? {
+                background: `linear-gradient(145deg, ${bg} 0%, ${palette.quadrantBg[laneOwnerColor]} 100%)`,
+                borderColor: '#6E665A',
+              }
+            : {
+                background: 'linear-gradient(135deg, #F9F7F4 0%, #ECE8E1 56%, #E2DDD5 100%)',
+                borderColor: '#9A948C',
+              }
+          : isRoyalCastle
+          ? startArrowColor || isHomeLane
+            ? {
+                background: `linear-gradient(145deg, ${bg} 0%, ${palette.quadrantBg[laneOwnerColor]} 100%)`,
+                borderColor: '#B59247',
+              }
+            : {
+                background: 'linear-gradient(135deg, #F8F1E1 0%, #ECE0C6 58%, #E1D2B1 100%)',
+                borderColor: '#BFA97E',
+              }
+          : {
+              backgroundColor: bg,
+              borderColor: palette.cellBorder,
+            };
+
+        const tileShadow = isMarbleGold
+          ? isStar
+            ? 'inset 1.5px 1.5px 0 rgba(255,250,220,0.8), inset -1.5px -1.5px 2px rgba(92,62,8,0.45)'
+            : startArrowColor || isHomeLane
+            ? 'inset 1.5px 1.5px 0 rgba(255,255,255,0.4), inset -1.5px -1.5px 2.5px rgba(0,0,0,0.28)'
+            : 'inset 1px 1px 0 rgba(255,255,255,0.75), inset -1px -1px 1.5px rgba(0,0,0,0.12)'
+          : isRoyalCastle
+          ? startArrowColor || isHomeLane
+            ? 'inset 1.5px 1.5px 0 rgba(255,245,214,0.5), inset -1.5px -1.5px 2px rgba(0,0,0,0.26)'
+            : 'inset 1px 1px 0 rgba(255,252,240,0.8), inset -1px -1px 1.5px rgba(132,108,68,0.22)'
+          : isStar
           ? 'inset 1.5px 1.5px 0 rgba(255,255,255,0.6), inset 0 0 10px rgba(245, 158, 11, 0.36), inset -1px -1px 2px rgba(0,0,0,0.18)'
           : startArrowColor || isHomeLane
           ? 'inset 1.5px 1.5px 0 rgba(255,255,255,0.45), inset -1px -1px 2px rgba(0,0,0,0.18)'
@@ -577,19 +626,57 @@ export const LudoEngine: React.FC<LudoEngineProps> = ({
             style={{
               gridRowStart: r + 1,
               gridColumnStart: c + 1,
-              backgroundColor: bg,
-              borderColor: palette.cellBorder,
+              ...cellBgStyle,
               boxShadow: tileShadow,
             }}
-            className="border-[0.5px] flex items-center justify-center relative"
+            className="border-[0.5px] flex items-center justify-center relative overflow-hidden"
           >
-            {isStar && (
-              <Star
-                className="w-3 h-3 sm:w-3.5 sm:h-3.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]"
-                style={{ color: palette.starColor, fill: 'rgba(251, 191, 36, 0.32)' }}
-              />
+            {isMarbleGold && !isStar && !startArrowColor && !isHomeLane && (
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 40 40"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute inset-0 w-full h-full opacity-25"
+              >
+                <path
+                  d={(r + c) % 2 === 0 ? 'M-2 14 Q14 18 22 4 T42 26' : 'M6 -2 Q16 20 34 16 T38 42'}
+                  fill="none"
+                  stroke="#6B655D"
+                  strokeWidth="0.9"
+                />
+                <path
+                  d={(r + c) % 3 === 0 ? 'M-2 32 Q18 24 42 30' : 'M28 -2 Q22 14 10 42'}
+                  fill="none"
+                  stroke="#A69F95"
+                  strokeWidth="0.55"
+                />
+              </svg>
             )}
-            {startArrowColor && <Sparkles className="w-3 h-3 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]" />}
+            {isRoyalCastle && isStar ? (
+              <span
+                style={{
+                  background: 'radial-gradient(circle at 35% 30%, #F4D88A 0%, #B88A32 62%, #7D5916 100%)',
+                  boxShadow:
+                    'inset 1px 1px 2px rgba(255,248,220,0.75), inset -1px -1px 2px rgba(64,42,8,0.5), 0 0 0 1px rgba(139,98,26,0.65)',
+                }}
+                className="w-[74%] h-[74%] rounded-full flex items-center justify-center relative z-[1]"
+              >
+                <Star className="w-2.5 h-2.5 text-amber-50 drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)]" />
+              </span>
+            ) : (
+              isStar && (
+                <Star
+                  className="w-3 h-3 sm:w-3.5 sm:h-3.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)] relative z-[1]"
+                  style={{
+                    color: palette.starColor,
+                    fill: isMarbleGold ? 'rgba(255, 241, 184, 0.55)' : 'rgba(251, 191, 36, 0.32)',
+                  }}
+                />
+              )
+            )}
+            {startArrowColor && (
+              <Sparkles className="w-3 h-3 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] relative z-[1]" />
+            )}
           </div>
         );
       }
@@ -661,6 +748,8 @@ export const LudoEngine: React.FC<LudoEngineProps> = ({
             <option value="modern_pastel">Modern Pastel</option>
             <option value="royal_walnut">Royal Walnut</option>
             <option value="midnight_velvet">Midnight Velvet</option>
+            <option value="black_marble_gold">Black Marble &amp; Gold</option>
+            <option value="royal_castle">Royal Castle</option>
           </select>
 
           {onToggleTheme && (
@@ -757,9 +846,52 @@ export const LudoEngine: React.FC<LudoEngineProps> = ({
         {/* Top-left subtle radial ambient spotlight across the tabletop */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute w-[520px] h-[520px] rounded-full opacity-35 blur-3xl -translate-x-24 -translate-y-24"
-          style={{ background: 'radial-gradient(circle, rgba(255,238,204,0.45) 0%, transparent 70%)' }}
+          className={`pointer-events-none absolute rounded-full blur-3xl ${
+            isMarbleGold
+              ? 'w-[620px] h-[620px] opacity-55 -translate-x-36 -translate-y-32'
+              : isRoyalCastle
+              ? 'w-[680px] h-[680px] opacity-50 -translate-x-32 -translate-y-28'
+              : 'w-[520px] h-[520px] opacity-35 -translate-x-24 -translate-y-24'
+          }`}
+          style={{
+            background: isMarbleGold
+              ? 'radial-gradient(circle, rgba(255,214,142,0.5) 0%, rgba(196,144,62,0.18) 38%, transparent 72%)'
+              : isRoyalCastle
+              ? 'radial-gradient(circle, rgba(255,244,205,0.6) 0%, rgba(164,186,120,0.22) 45%, transparent 74%)'
+              : 'radial-gradient(circle, rgba(255,238,204,0.45) 0%, transparent 70%)',
+          }}
         />
+        {isRoyalCastle && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-hidden opacity-45"
+          >
+            {/* Distant sunlit foliage & misty valley bokeh matching castle setting */}
+            <div
+              className="absolute -top-12 -left-16 w-72 h-72 rounded-full blur-3xl"
+              style={{ background: 'radial-gradient(circle, #798B5A 0%, transparent 72%)' }}
+            />
+            <div
+              className="absolute top-10 -right-12 w-64 h-80 rounded-full blur-3xl"
+              style={{ background: 'radial-gradient(circle, #90A074 0%, transparent 70%)' }}
+            />
+            <div
+              className="absolute bottom-0 right-16 w-20 h-44 blur-xl opacity-55"
+              style={{ background: 'linear-gradient(180deg, rgba(220,242,248,0.65) 0%, transparent 100%)' }}
+            />
+          </div>
+        )}
+        {isMarbleGold && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -left-10 w-[340px] h-[520px] opacity-30 blur-2xl"
+            style={{
+              background:
+                'linear-gradient(142deg, rgba(255,222,158,0.65) 0%, rgba(214,166,86,0.2) 45%, transparent 80%)',
+              transform: 'rotate(-26deg)',
+            }}
+          />
+        )}
 
         {/* Isometric Tilted & Extruded Solid Slab */}
         <div
@@ -768,15 +900,135 @@ export const LudoEngine: React.FC<LudoEngineProps> = ({
             borderColor: palette.frameBorder,
             transform: 'rotateX(46deg) rotateZ(-30deg)',
             transformStyle: 'preserve-3d',
-            boxShadow: `inset 2px 2px 0 ${palette.bevelHighlight}, inset -2px -2px 4px rgba(0,0,0,0.45)`,
+            boxShadow: isMarbleGold
+              ? 'inset 0 0 0 2px #09090B, inset 0 0 0 3.5px #D4AF37, inset 2px 2px 0 rgba(255,236,179,0.75), inset -2px -2px 5px rgba(0,0,0,0.75)'
+              : isRoyalCastle
+              ? 'inset 0 0 0 2px #EFE5D1, inset 0 0 0 4px #A9823A, inset 2px 2px 0 rgba(255,248,224,0.85), inset -2px -2px 6px rgba(68,54,32,0.5)'
+              : `inset 2px 2px 0 ${palette.bevelHighlight}, inset -2px -2px 4px rgba(0,0,0,0.45)`,
           }}
-          className="relative w-[min(67vw,350px)] sm:w-[min(62vw,425px)] aspect-square p-2.5 sm:p-3.5 rounded-[22px] border-2 overflow-visible"
+          className={`relative w-[min(67vw,350px)] sm:w-[min(62vw,425px)] aspect-square rounded-[22px] border-2 overflow-visible ${
+            isMarbleGold || isRoyalCastle ? 'p-4 sm:p-5' : 'p-2.5 sm:p-3.5'
+          }`}
         >
+          {/* Nero Marquina Black Marble Veining Overlay on Optional Board Frame */}
+          {isMarbleGold && (
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 400 400"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-0 w-full h-full rounded-[20px] overflow-hidden opacity-85"
+            >
+              <defs>
+                <linearGradient id="ludoGoldVein" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#F8E3A3" stopOpacity="0.9" />
+                  <stop offset="50%" stopColor="#B88E38" stopOpacity="0.65" />
+                  <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.55" />
+                </linearGradient>
+              </defs>
+              {/* Glossy obsidian diagonal sheen */}
+              <rect x="0" y="0" width="400" height="400" fill="#09090B" />
+              {/* Organic calcite & gold veins along all 4 outer border edges */}
+              <path d="M0 34 Q42 18 76 4 T140 16" fill="none" stroke="rgba(255,255,255,0.42)" strokeWidth="1.2" />
+              <path d="M10 12 Q60 22 108 6 T220 14" fill="none" stroke="url(#ludoGoldVein)" strokeWidth="0.9" />
+              <path d="M260 4 Q312 18 358 10 T400 42" fill="none" stroke="rgba(255,255,255,0.34)" strokeWidth="1.1" />
+              <path d="M18 110 Q8 164 22 214 T6 310" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="1.1" />
+              <path d="M6 250 Q24 295 10 345 T48 396" fill="none" stroke="url(#ludoGoldVein)" strokeWidth="0.9" />
+              <path d="M388 92 Q374 150 392 204 T382 318" fill="none" stroke="rgba(255,255,255,0.32)" strokeWidth="1.1" />
+              <path d="M88 388 Q144 374 198 394 T310 384" fill="none" stroke="rgba(255,255,255,0.38)" strokeWidth="1.2" />
+              <path d="M170 396 Q240 378 302 392 T392 362" fill="none" stroke="url(#ludoGoldVein)" strokeWidth="0.95" />
+              <path d="M0 368 Q18 386 64 398" fill="none" stroke="rgba(255,255,255,0.48)" strokeWidth="1.1" />
+              <path d="M352 0 Q382 22 398 70" fill="none" stroke="url(#ludoGoldVein)" strokeWidth="1.0" />
+            </svg>
+          )}
+
+          {/* Carved Sandstone Balustrade Frame & Mossy Accents for Optional Castle Board */}
+          {isRoyalCastle && (
+            <>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 400 400"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute inset-0 w-full h-full rounded-[20px] overflow-hidden"
+              >
+                <defs>
+                  <linearGradient id="castleStone" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#EFE5CF" />
+                    <stop offset="50%" stopColor="#D2C09C" />
+                    <stop offset="100%" stopColor="#A69370" />
+                  </linearGradient>
+                </defs>
+                <rect x="0" y="0" width="400" height="400" fill="url(#castleStone)" />
+                {/* Carved parapet joints & gilded border railing */}
+                <rect
+                  x="6"
+                  y="6"
+                  width="388"
+                  height="388"
+                  rx="14"
+                  fill="none"
+                  stroke="#9C7834"
+                  strokeWidth="2.5"
+                  strokeDasharray="16 6"
+                />
+                <rect x="13" y="13" width="374" height="374" rx="10" fill="none" stroke="#F8F0DC" strokeWidth="1.4" />
+                {/* Corner mossy garden foliage tufts */}
+                <circle cx="24" cy="24" r="9" fill="#3D5A35" opacity="0.7" />
+                <circle cx="376" cy="24" r="8" fill="#46673B" opacity="0.7" />
+                <circle cx="24" cy="376" r="8" fill="#385431" opacity="0.7" />
+                <circle cx="376" cy="376" r="9" fill="#3B5733" opacity="0.7" />
+                <circle cx="200" cy="12" r="7" fill="#4E7041" opacity="0.65" />
+              </svg>
+
+              {/* 8 Upright 2.5D Domed Sandstone Castle Turrets along outer bastions */}
+              {[
+                { pos: '-top-2 -left-2', dome: '#157042', size: 'w-7 h-9 sm:w-9 sm:h-11' },
+                { pos: '-top-2 -right-2', dome: '#C9901A', size: 'w-7 h-9 sm:w-9 sm:h-11' },
+                { pos: '-bottom-2 -left-2', dome: '#9B1A1F', size: 'w-7 h-9 sm:w-9 sm:h-11' },
+                { pos: '-bottom-2 -right-2', dome: '#164A8A', size: 'w-7 h-9 sm:w-9 sm:h-11' },
+                { pos: '-top-2.5 left-1/2 -translate-x-1/2', dome: '#D6B878', size: 'w-5 h-7 sm:w-6 sm:h-8' },
+                { pos: '-bottom-2.5 left-1/2 -translate-x-1/2', dome: '#D6B878', size: 'w-5 h-7 sm:w-6 sm:h-8' },
+                { pos: 'top-1/2 -left-2.5 -translate-y-1/2', dome: '#D6B878', size: 'w-5 h-7 sm:w-6 sm:h-8' },
+                { pos: 'top-1/2 -right-2.5 -translate-y-1/2', dome: '#D6B878', size: 'w-5 h-7 sm:w-6 sm:h-8' },
+              ].map((turret, idx) => (
+                <div
+                  key={idx}
+                  aria-hidden="true"
+                  style={{
+                    transformOrigin: '50% 88%',
+                    transform: 'translateZ(6px) rotateZ(30deg) rotateX(-46deg)',
+                  }}
+                  className={`pointer-events-none absolute ${turret.pos} ${turret.size} z-[4] flex items-end justify-center drop-shadow-[0_4px_4px_rgba(0,0,0,0.45)]`}
+                >
+                  <svg viewBox="0 0 40 54" className="w-full h-full">
+                    {/* Finial spire */}
+                    <line x1="20" y1="2" x2="20" y2="10" stroke="#D4AF37" strokeWidth="2.2" strokeLinecap="round" />
+                    <circle cx="20" cy="4" r="2.2" fill="#F8E29A" />
+                    {/* Faceted Palace Dome */}
+                    <path
+                      d="M8 22 C8 11, 32 11, 32 22 Z"
+                      fill={turret.dome}
+                      stroke="#E9CF84"
+                      strokeWidth="1.5"
+                    />
+                    <path d="M12 21 C12 13, 18 11, 20 11 C17 15, 16 18, 16 21 Z" fill="rgba(255,255,255,0.28)" />
+                    {/* Carved Sandstone Cornice */}
+                    <rect x="6" y="22" width="28" height="4" rx="1" fill="#F3E9D4" stroke="#9C7834" strokeWidth="1" />
+                    {/* Arched Pavilion Body */}
+                    <rect x="9" y="26" width="22" height="20" fill="#E3D4B6" stroke="#8C744E" strokeWidth="1.2" />
+                    <path d="M15 46 L15 34 A5 5 0 0 1 25 34 L25 46 Z" fill="#4B3E2E" />
+                    {/* Base Plinth */}
+                    <rect x="6" y="46" width="28" height="6" rx="1.5" fill="#C9B794" stroke="#786342" strokeWidth="1" />
+                  </svg>
+                </div>
+              ))}
+            </>
+          )}
+
           {/* Cast Ground Drop Shadow (shifted bottom-right from top-left light source) */}
           <div
             aria-hidden="true"
             style={{
-              transform: 'translate3d(18px, 24px, -28px)',
+              transform: isRoyalCastle ? 'translate3d(20px, 28px, -36px)' : 'translate3d(18px, 24px, -28px)',
             }}
             className="pointer-events-none absolute inset-0 rounded-[24px] bg-black/75 blur-xl"
           />
@@ -786,7 +1038,7 @@ export const LudoEngine: React.FC<LudoEngineProps> = ({
             aria-hidden="true"
             style={{
               backgroundColor: palette.bevelRightBg,
-              transform: 'translateZ(-20px)',
+              transform: isRoyalCastle ? 'translateZ(-28px)' : 'translateZ(-20px)',
             }}
             className="pointer-events-none absolute inset-0 rounded-[22px]"
           />
@@ -798,14 +1050,41 @@ export const LudoEngine: React.FC<LudoEngineProps> = ({
               top: '100%',
               left: '10px',
               right: '10px',
-              height: '20px',
+              height: isRoyalCastle ? '30px' : '20px',
               transformOrigin: '50% 0%',
               transform: 'rotateX(-90deg)',
-              background: `linear-gradient(180deg, ${palette.bevelLeftBg} 0%, ${palette.bevelRightBg} 100%)`,
+              background: isMarbleGold
+                ? 'linear-gradient(180deg, #1E1D21 0%, #09090B 28%, #D4AF37 32%, #9B7420 40%, #09090B 44%, #0B0B0D 100%)'
+                : isRoyalCastle
+                ? 'linear-gradient(180deg, #E7DAC0 0%, #C7B38C 22%, #9B7834 26%, #6C6659 38%, #474D43 68%, #2C332B 100%)'
+                : `linear-gradient(180deg, ${palette.bevelLeftBg} 0%, ${palette.bevelRightBg} 100%)`,
               boxShadow: `inset 0 2px 0 ${palette.bevelHighlight}`,
             }}
-            className="pointer-events-none absolute rounded-b-md"
-          />
+            className="pointer-events-none absolute rounded-b-md overflow-hidden"
+          >
+            {isRoyalCastle && (
+              <>
+                {/* Cascading cliffside waterfall ribbons */}
+                <span
+                  className="absolute top-[28%] left-[18%] w-3.5 bottom-0 opacity-85"
+                  style={{
+                    background: 'linear-gradient(180deg, #F0FCFF 0%, #98D6E8 45%, rgba(255,255,255,0.4) 100%)',
+                  }}
+                />
+                <span
+                  className="absolute top-[28%] right-[16%] w-2.5 bottom-0 opacity-75"
+                  style={{
+                    background: 'linear-gradient(180deg, #FFFFFF 0%, #A9DFEE 50%, rgba(255,255,255,0.25) 100%)',
+                  }}
+                />
+                {/* Stone bridge archway in center of fortress cliff wall */}
+                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-10 h-5 rounded-t-full bg-[#1C211C] border-t-2 border-x-2 border-[#BFA87E]" />
+                {/* Moss tufts */}
+                <span className="absolute top-[22%] left-[8%] w-6 h-2 rounded-full bg-[#4A6B3E]/85" />
+                <span className="absolute top-[22%] right-[30%] w-8 h-2 rounded-full bg-[#3F5C35]/85" />
+              </>
+            )}
+          </div>
 
           {/* Extruded Front-Right Bevel Wall (right board edge in deeper shadow) */}
           <div
@@ -814,14 +1093,47 @@ export const LudoEngine: React.FC<LudoEngineProps> = ({
               left: '100%',
               top: '10px',
               bottom: '10px',
-              width: '20px',
+              width: isRoyalCastle ? '30px' : '20px',
               transformOrigin: '0% 50%',
               transform: 'rotateY(90deg)',
-              background: `linear-gradient(90deg, ${palette.bevelRightBg} 0%, #050506 100%)`,
+              background: isMarbleGold
+                ? 'linear-gradient(90deg, #1A191C 0%, #08080A 28%, #B89032 32%, #7D5C16 40%, #070709 44%, #040405 100%)'
+                : isRoyalCastle
+                ? 'linear-gradient(90deg, #C7B38C 0%, #A18F6C 22%, #7D5D24 26%, #4A4D43 44%, #2F342D 76%, #1D221D 100%)'
+                : `linear-gradient(90deg, ${palette.bevelRightBg} 0%, #050506 100%)`,
               boxShadow: 'inset 2px 0 3px rgba(0,0,0,0.45)',
             }}
-            className="pointer-events-none absolute rounded-r-md"
-          />
+            className="pointer-events-none absolute rounded-r-md overflow-hidden"
+          >
+            {isRoyalCastle && (
+              <span
+                className="absolute left-[28%] top-[24%] h-3.5 right-0 opacity-80"
+                style={{
+                  background: 'linear-gradient(90deg, #E8FAFF 0%, #86C5DA 55%, rgba(255,255,255,0.25) 100%)',
+                }}
+              />
+            )}
+          </div>
+
+          {/* Inner Double-Gold Inlay Trim Frame around the 15x15 Playfield */}
+          {isMarbleGold && (
+            <div
+              aria-hidden="true"
+              style={{
+                boxShadow: '0 0 0 2px #09090B, 0 0 0 4px #D4AF37, 0 0 12px rgba(212,175,55,0.35)',
+              }}
+              className="pointer-events-none absolute inset-[14px] sm:inset-[18px] rounded-[6px]"
+            />
+          )}
+          {isRoyalCastle && (
+            <div
+              aria-hidden="true"
+              style={{
+                boxShadow: '0 0 0 2px #F5EBD4, 0 0 0 4px #A9823A, 0 0 12px rgba(169,130,58,0.4)',
+              }}
+              className="pointer-events-none absolute inset-[14px] sm:inset-[18px] rounded-[6px]"
+            />
+          )}
 
           {/* 15x15 Playable Surface Plane */}
           <div
@@ -829,7 +1141,9 @@ export const LudoEngine: React.FC<LudoEngineProps> = ({
               backgroundColor: palette.boardBg,
               transformStyle: 'preserve-3d',
             }}
-            className="relative w-full h-full rounded-xl grid grid-cols-[repeat(15,minmax(0,1fr))] grid-rows-[repeat(15,minmax(0,1fr))] shadow-inner overflow-visible"
+            className={`relative w-full h-full grid grid-cols-[repeat(15,minmax(0,1fr))] grid-rows-[repeat(15,minmax(0,1fr))] shadow-inner overflow-visible ${
+              isMarbleGold || isRoyalCastle ? 'rounded-[4px] ring-1 ring-[#C9A24B]' : 'rounded-xl'
+            }`}
           >
             {/* 4 Corner Player Yards with Top-Left Lighting & Soft Inner Glow */}
             {(
@@ -843,54 +1157,218 @@ export const LudoEngine: React.FC<LudoEngineProps> = ({
               <div
                 key={col}
                 style={{
-                  backgroundColor: palette.quadrantBg[col],
-                  borderColor: palette.frameBg,
-                  boxShadow: `inset 2px 2px 0 rgba(255,255,255,0.45), inset 0 0 18px ${palette.tokenFill[col]}38, inset -2px -2px 4px rgba(0,0,0,0.22)`,
+                  background: isMarbleGold
+                    ? `radial-gradient(circle at 28% 24%, ${palette.laneBg[col]} 0%, ${palette.quadrantBg[col]} 68%, ${palette.tokenEdge[col]} 100%)`
+                    : isRoyalCastle
+                    ? `linear-gradient(145deg, ${palette.laneBg[col]} 0%, ${palette.quadrantBg[col]} 70%, ${palette.tokenEdge[col]} 100%)`
+                    : palette.quadrantBg[col],
+                  borderColor: isMarbleGold || isRoyalCastle ? '#C9A24B' : palette.frameBg,
+                  boxShadow: isMarbleGold
+                    ? 'inset 2px 2px 0 rgba(255,244,210,0.4), inset -2px -2px 6px rgba(0,0,0,0.42)'
+                    : isRoyalCastle
+                    ? 'inset 0 0 0 3px #E8DAC0, inset 0 0 0 5px #A9823A, inset 2px 2px 6px rgba(0,0,0,0.38)'
+                    : `inset 2px 2px 0 rgba(255,255,255,0.45), inset 0 0 18px ${palette.tokenFill[col]}38, inset -2px -2px 4px rgba(0,0,0,0.22)`,
                 }}
-                className={`${pos} p-2.5 sm:p-3.5 border border-black/20 flex items-center justify-center relative`}
+                className={`${pos} border relative overflow-hidden ${
+                  isMarbleGold || isRoyalCastle
+                    ? 'p-2 sm:p-3 flex items-center justify-center'
+                    : 'p-2.5 sm:p-3.5 border-black/20 flex items-center justify-center'
+                }`}
               >
-                <div
-                  style={{
-                    boxShadow: 'inset 1.5px 1.5px 4px rgba(0,0,0,0.16), 0 2px 4px rgba(0,0,0,0.18)',
-                  }}
-                  className="w-full h-full rounded-xl bg-white/90 border border-white/80 grid grid-cols-2 grid-rows-2 place-items-center p-1.5 sm:p-2 gap-1.5"
+                {isMarbleGold ? (
+                  <>
+                    {/* Subtle marble sheen inside yard */}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 120 120"
+                      preserveAspectRatio="none"
+                      className="pointer-events-none absolute inset-0 w-full h-full opacity-20"
+                    >
+                      <path d="M-4 32 Q36 22 62 56 T126 84" fill="none" stroke="#FFFFFF" strokeWidth="1.4" />
+                      <path d="M18 -4 Q48 44 20 82 T68 124" fill="none" stroke="#FFE9A8" strokeWidth="0.9" />
+                    </svg>
+                    {/* 4 Recessed Circular Gold-Rimmed Sockets directly on the colored marble */}
+                    <div className="relative w-full h-full grid grid-cols-2 grid-rows-2 place-items-center p-1 sm:p-1.5 gap-1">
+                      {[0, 1, 2, 3].map((slot) => (
+                        <div
+                          key={slot}
+                          style={{
+                            background: `radial-gradient(circle at 68% 68%, ${palette.laneBg[col]} 0%, ${palette.quadrantBg[col]} 48%, ${palette.tokenEdge[col]} 100%)`,
+                            borderColor: '#E5BE61',
+                            boxShadow:
+                              'inset 2px 3px 6px rgba(0,0,0,0.58), inset -1px -1px 2px rgba(255,232,163,0.45), 0 0 0 1.5px rgba(8,8,10,0.45), 0 1px 2px rgba(255,235,175,0.4)',
+                          }}
+                          className="w-7 h-7 sm:w-9 sm:h-9 rounded-full border-[1.75px]"
+                        />
+                      ))}
+                    </div>
+                  </>
+                ) : isRoyalCastle ? (
+                  <div className="relative w-full h-full grid grid-cols-2 grid-rows-2 place-items-center p-1.5 sm:p-2 gap-1.5">
+                    {[0, 1, 2, 3].map((slot) => (
+                      <div
+                        key={slot}
+                        style={{
+                          background: `radial-gradient(circle at 32% 28%, rgba(255,248,225,0.3) 0%, ${palette.quadrantBg[col]} 60%, ${palette.tokenEdge[col]} 100%)`,
+                          borderColor: '#E8CA7A',
+                          boxShadow:
+                            'inset 1.5px 1.5px 4px rgba(0,0,0,0.42), 0 0 0 2px #EFE4CC, 0 2px 4px rgba(0,0,0,0.35)',
+                        }}
+                        className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg border-[1.5px] rotate-45"
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      boxShadow: 'inset 1.5px 1.5px 4px rgba(0,0,0,0.16), 0 2px 4px rgba(0,0,0,0.18)',
+                    }}
+                    className="w-full h-full rounded-xl bg-white/90 border border-white/80 grid grid-cols-2 grid-rows-2 place-items-center p-1.5 sm:p-2 gap-1.5"
+                  >
+                    {[0, 1, 2, 3].map((slot) => (
+                      <div
+                        key={slot}
+                        style={{
+                          borderColor: palette.tokenFill[col],
+                          background: `radial-gradient(circle at 30% 30%, #FFFFFF 0%, ${palette.quadrantBg[col]}88 68%, ${palette.tokenFill[col]}44 100%)`,
+                          boxShadow: 'inset 1px 1px 3px rgba(0,0,0,0.22), 0 1px 1px rgba(255,255,255,0.65)',
+                        }}
+                        className="w-5 h-5 sm:w-7 sm:h-7 rounded-full border-2"
+                      />
+                    ))}
+                  </div>
+                )}
+                <span
+                  className={`absolute bottom-1 right-1.5 text-[8px] sm:text-[9px] font-mono font-bold uppercase tracking-wider ${
+                    isMarbleGold || isRoyalCastle
+                      ? 'text-amber-100/80 drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]'
+                      : 'text-black/55'
+                  }`}
                 >
-                  {[0, 1, 2, 3].map((slot) => (
-                    <div
-                      key={slot}
-                      style={{
-                        borderColor: palette.tokenFill[col],
-                        background: `radial-gradient(circle at 30% 30%, #FFFFFF 0%, ${palette.quadrantBg[col]}88 68%, ${palette.tokenFill[col]}44 100%)`,
-                        boxShadow: 'inset 1px 1px 3px rgba(0,0,0,0.22), 0 1px 1px rgba(255,255,255,0.65)',
-                      }}
-                      className="w-5 h-5 sm:w-7 sm:h-7 rounded-full border-2"
-                    />
-                  ))}
-                </div>
-                <span className="absolute bottom-1 right-1.5 text-[8px] sm:text-[9px] font-mono font-bold uppercase tracking-wider text-black/55">
                   {activeColors.includes(col) ? COLOR_LABEL[col] : 'Closed'}
                 </span>
               </div>
             ))}
 
-            {/* Center Floral Rosette & Home Finish Pedestal */}
+            {/* Center Floral Rosette / Stepped Gemstone Castle Pyramid */}
             <div
               style={{
-                boxShadow: 'inset 0 0 14px rgba(251, 191, 36, 0.55), inset 1.5px 1.5px 0 rgba(255,255,255,0.55)',
+                boxShadow: isMarbleGold
+                  ? 'inset 0 0 0 1.5px #E5BE61, inset 0 0 16px rgba(0,0,0,0.35)'
+                  : isRoyalCastle
+                  ? '0 0 0 2px #E8DAC0, 0 0 0 4px #A9823A, 0 6px 14px rgba(0,0,0,0.45)'
+                  : 'inset 0 0 14px rgba(251, 191, 36, 0.55), inset 1.5px 1.5px 0 rgba(255,255,255,0.55)',
               }}
-              className="row-[7/10] col-[7/10] relative border border-black/25 overflow-hidden bg-white"
+              className={`row-[7/10] col-[7/10] relative overflow-visible bg-white ${
+                isMarbleGold || isRoyalCastle ? 'border border-[#C9A24B]' : 'border border-black/25'
+              }`}
             >
-              <svg viewBox="0 0 100 100" className="w-full h-full">
-                <polygon points="0,0 50,50 0,100" fill={palette.laneBg.green} />
-                <polygon points="0,0 100,0 50,50" fill={palette.laneBg.yellow} />
-                <polygon points="100,0 100,100 50,50" fill={palette.laneBg.blue} />
-                <polygon points="0,100 100,100 50,50" fill={palette.laneBg.red} />
-                {/* Inner Rim Glow & Sculpted Finish Crown */}
-                <circle cx="50" cy="50" r="22" fill="rgba(251,191,36,0.25)" />
-                <circle cx="50" cy="50" r="17" fill="#171717" stroke="#FBBF24" strokeWidth="2.5" />
-                <circle cx="49" cy="49" r="9.5" fill="#FDE68A" />
-                <circle cx="49" cy="49" r="4" fill="#9E1B24" />
-              </svg>
+              {isRoyalCastle ? (
+                <div className="relative w-full h-full bg-[#E6D7BA] flex items-center justify-center">
+                  {/* Stepped Sandstone Dais Base */}
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        'repeating-linear-gradient(0deg, rgba(169,130,58,0.28) 0 1px, transparent 1px 6px), repeating-linear-gradient(90deg, rgba(169,130,58,0.28) 0 1px, transparent 1px 6px)',
+                    }}
+                  />
+                  {/* Faceted 4-Color Gemstone Pyramid floating above center */}
+                  <svg
+                    viewBox="0 0 100 100"
+                    style={{
+                      transform: 'translateZ(4px)',
+                    }}
+                    className="relative w-[94%] h-[94%] drop-shadow-[0_4px_6px_rgba(0,0,0,0.45)]"
+                  >
+                    <defs>
+                      <linearGradient id="pyrGreen" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#35B873" />
+                        <stop offset="100%" stopColor="#094D2A" />
+                      </linearGradient>
+                      <linearGradient id="pyrYellow" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#FCE07A" />
+                        <stop offset="100%" stopColor="#A66E0E" />
+                      </linearGradient>
+                      <linearGradient id="pyrBlue" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#4F8CF0" />
+                        <stop offset="100%" stopColor="#0C2E6E" />
+                      </linearGradient>
+                      <linearGradient id="pyrRed" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#E84F55" />
+                        <stop offset="100%" stopColor="#690B0E" />
+                      </linearGradient>
+                    </defs>
+                    {/* Outer gold stepped terrace frame */}
+                    <rect x="2" y="2" width="96" height="96" fill="#D5BE92" stroke="#9E772E" strokeWidth="3" />
+                    <rect x="8" y="8" width="84" height="84" fill="#EFE4CC" stroke="#B88E38" strokeWidth="2" />
+                    {/* Faceted crystal pyramid faces */}
+                    <polygon points="10,10 50,50 10,90" fill="url(#pyrGreen)" stroke="#F6DC8C" strokeWidth="2" />
+                    <polygon points="10,10 90,10 50,50" fill="url(#pyrYellow)" stroke="#F6DC8C" strokeWidth="2" />
+                    <polygon points="90,10 90,90 50,50" fill="url(#pyrBlue)" stroke="#F6DC8C" strokeWidth="2" />
+                    <polygon points="10,90 90,90 50,50" fill="url(#pyrRed)" stroke="#F6DC8C" strokeWidth="2" />
+                    {/* Crisp golden ridge lines */}
+                    <line x1="10" y1="10" x2="90" y2="90" stroke="#FCE8A4" strokeWidth="1.6" />
+                    <line x1="90" y1="10" x2="10" y2="90" stroke="#FCE8A4" strokeWidth="1.6" />
+                    {/* Sunlit apex finial cap */}
+                    <polygon points="50,36 60,50 50,64 40,50" fill="rgba(255,232,163,0.35)" />
+                    <circle cx="50" cy="50" r="8" fill="#E8C262" stroke="#7A5612" strokeWidth="1.6" />
+                    <circle cx="48.5" cy="48.5" r="3" fill="#FFF7D6" />
+                  </svg>
+                </div>
+              ) : (
+                <svg viewBox="0 0 100 100" className="w-full h-full">
+                  <polygon
+                    points="0,0 50,50 0,100"
+                    fill={palette.laneBg.green}
+                    stroke={isMarbleGold ? '#E5BE61' : 'none'}
+                    strokeWidth={isMarbleGold ? '1.8' : '0'}
+                  />
+                  <polygon
+                    points="0,0 100,0 50,50"
+                    fill={palette.laneBg.yellow}
+                    stroke={isMarbleGold ? '#E5BE61' : 'none'}
+                    strokeWidth={isMarbleGold ? '1.8' : '0'}
+                  />
+                  <polygon
+                    points="100,0 100,100 50,50"
+                    fill={palette.laneBg.blue}
+                    stroke={isMarbleGold ? '#E5BE61' : 'none'}
+                    strokeWidth={isMarbleGold ? '1.8' : '0'}
+                  />
+                  <polygon
+                    points="0,100 100,100 50,50"
+                    fill={palette.laneBg.red}
+                    stroke={isMarbleGold ? '#E5BE61' : 'none'}
+                    strokeWidth={isMarbleGold ? '1.8' : '0'}
+                  />
+                  {isMarbleGold ? (
+                    <>
+                      {/* Crisp diagonal gold inlay lines matching reference marble center */}
+                      <line x1="0" y1="0" x2="100" y2="100" stroke="#F6DC8C" strokeWidth="1.2" />
+                      <line x1="100" y1="0" x2="0" y2="100" stroke="#F6DC8C" strokeWidth="1.2" />
+                      <rect
+                        x="1"
+                        y="1"
+                        width="98"
+                        height="98"
+                        fill="none"
+                        stroke="#E5BE61"
+                        strokeWidth="2.4"
+                      />
+                      <circle cx="50" cy="50" r="6.5" fill="#F6DC8C" stroke="#7A5612" strokeWidth="1.4" />
+                    </>
+                  ) : (
+                    <>
+                      {/* Inner Rim Glow & Sculpted Finish Crown */}
+                      <circle cx="50" cy="50" r="22" fill="rgba(251,191,36,0.25)" />
+                      <circle cx="50" cy="50" r="17" fill="#171717" stroke="#FBBF24" strokeWidth="2.5" />
+                      <circle cx="49" cy="49" r="9.5" fill="#FDE68A" />
+                      <circle cx="49" cy="49" r="4" fill="#9E1B24" />
+                    </>
+                  )}
+                </svg>
+              )}
             </div>
 
             {/* 52-Tile Track & Home Lanes */}

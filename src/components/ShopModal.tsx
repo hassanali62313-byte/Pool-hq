@@ -340,7 +340,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 {LUDO_BOARD_CATALOG.map((board) => {
-                  const owned = (profile.unlockedLudoBoards || ['modern_pastel']).includes(board.id as LudoBoardTheme);
+                  const owned =
+                    board.price === 0 ||
+                    (profile.unlockedLudoBoards || ['modern_pastel']).includes(board.id as LudoBoardTheme);
                   const active = (tableConfig.ludoBoard || 'modern_pastel') === board.id;
                   return (
                     <div key={board.id} className="p-4 rounded-2xl border border-red-200 dark:border-[#3A2D28] bg-white dark:bg-[#0F0C0B] flex flex-col justify-between gap-3">

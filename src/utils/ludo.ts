@@ -84,6 +84,8 @@ export interface LudoThemePalette {
   tokenEdge: Record<LudoColor, string>;
   starColor: string;
   tabletopGradient: string;
+  isMarbleGold?: boolean;
+  isRoyalCastle?: boolean;
 }
 
 export const LUDO_THEME_PALETTES: Record<LudoBoardTheme, LudoThemePalette> = {
@@ -212,6 +214,93 @@ export const LUDO_THEME_PALETTES: Record<LudoBoardTheme, LudoThemePalette> = {
     },
     starColor: '#FBBF24',
     tabletopGradient: 'radial-gradient(circle at 28% 22%, #2B1E36 0%, #110B17 62%, #07050A 100%)',
+  },
+  black_marble_gold: {
+    frameBg: '#09090B',
+    frameBorder: '#C9A24B',
+    bevelLeftBg: '#1D1D22',
+    bevelRightBg: '#050506',
+    bevelHighlight: 'rgba(246, 220, 140, 0.72)',
+    boardBg: '#EDEBE6',
+    cellBg: '#F4F2EE',
+    cellBorder: '#8E8A84',
+    quadrantBg: {
+      green: '#0B6636',
+      yellow: '#C88E12',
+      red: '#9C111B',
+      blue: '#0D3B8A',
+    },
+    laneBg: {
+      green: '#0E753F',
+      yellow: '#D99B16',
+      red: '#B01621',
+      blue: '#1147A3',
+    },
+    tokenFill: {
+      green: '#0E7A40',
+      yellow: '#E0A11B',
+      red: '#B51722',
+      blue: '#164FB8',
+    },
+    tokenHighlight: {
+      green: '#6EE7A8',
+      yellow: '#FCE68D',
+      red: '#F87171',
+      blue: '#93C5FD',
+    },
+    tokenEdge: {
+      green: '#042A16',
+      yellow: '#6B4705',
+      red: '#45070B',
+      blue: '#071B45',
+    },
+    starColor: '#78500D',
+    tabletopGradient: 'radial-gradient(circle at 18% 12%, #3D3122 0%, #121215 44%, #050507 100%)',
+    isMarbleGold: true,
+  },
+  royal_castle: {
+    frameBg: '#C8B899',
+    frameBorder: '#A9823A',
+    bevelLeftBg: '#7C7263',
+    bevelRightBg: '#3D423A',
+    bevelHighlight: 'rgba(255, 245, 214, 0.78)',
+    boardBg: '#EDE3CF',
+    cellBg: '#F4ECDA',
+    cellBorder: '#B9A682',
+    quadrantBg: {
+      green: '#157042',
+      yellow: '#C9901A',
+      red: '#9B1A1F',
+      blue: '#164A8A',
+    },
+    laneBg: {
+      green: '#1D8450',
+      yellow: '#DDA325',
+      red: '#B62228',
+      blue: '#1D5CA8',
+    },
+    tokenFill: {
+      green: '#147A46',
+      yellow: '#D99E1E',
+      red: '#B01E24',
+      blue: '#1A56A6',
+    },
+    tokenHighlight: {
+      green: '#79E4AE',
+      yellow: '#FCE68F',
+      red: '#FCA5A5',
+      blue: '#93C5FD',
+    },
+    tokenEdge: {
+      green: '#07301B',
+      yellow: '#6A4707',
+      red: '#48090C',
+      blue: '#0A2247',
+    },
+    starColor: '#8B621A',
+    tabletopGradient:
+      'radial-gradient(circle at 22% 16%, #99A37C 0%, #4E6044 38%, #283626 72%, #161F17 100%)',
+    isRoyalCastle: true,
   },
 };
 
