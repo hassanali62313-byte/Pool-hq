@@ -47,13 +47,13 @@ export const Navbar: React.FC<NavbarProps> = ({
   activeView,
 }) => {
   return (
-    <header className="flex items-center justify-between gap-3 sm:gap-6 px-3 sm:px-6 py-3 border-b border-red-200 dark:border-[#3A2D28] bg-white/95 dark:bg-[#171210]/95 backdrop-blur-md text-[#1F1A17] dark:text-[#F5EFE6] select-none z-50 transition-colors duration-200">
+    <header className="flex items-center justify-between gap-2 sm:gap-6 px-2.5 sm:px-6 py-2.5 sm:py-3 border-b border-red-200 dark:border-[#3A2D28] bg-white/95 dark:bg-[#171210]/95 backdrop-blur-md text-[#1F1A17] dark:text-[#F5EFE6] select-none z-50 transition-colors duration-200 overflow-x-auto">
       <button
         type="button"
         onClick={onReturnToLobby}
-        className="text-base sm:text-lg font-serif tracking-widest text-[#9E1B24] dark:text-[#F0525B] cursor-pointer whitespace-nowrap shrink-0 hover:opacity-85 transition-opacity font-bold"
+        className="text-sm sm:text-lg font-serif tracking-wider sm:tracking-widest text-[#9E1B24] dark:text-[#F0525B] cursor-pointer whitespace-nowrap shrink-0 hover:opacity-85 transition-opacity font-bold"
       >
-        CUE &amp; CROWN HUB
+        CUE &amp; CROWN<span className="hidden sm:inline"> HUB</span>
       </button>
 
       <nav className="hidden xl:flex items-center gap-4 text-xs tracking-wider uppercase font-medium text-neutral-600 dark:text-[#C4B5A7]">

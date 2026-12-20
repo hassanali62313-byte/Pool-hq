@@ -34,6 +34,8 @@ import { SnookerModal } from './components/SnookerModal';
 import { TournamentsModal } from './components/TournamentsModal';
 import { AudioMixerPopover } from './components/AudioMixerPopover';
 import { TitleScreen } from './components/TitleScreen';
+import { PWAInstallBanner } from './components/PWAInstallBanner';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { soundSystem } from './utils/audio';
 import {
   appendCheckoutPlaceholder,
@@ -804,6 +806,9 @@ export default function App() {
           }}
         />
       )}
+
+      <PWAInstallBanner hidden={gameState === 'PLAYING'} />
+      <OfflineIndicator />
     </div>
   );
 }
